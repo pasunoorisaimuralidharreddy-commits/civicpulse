@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.user_dashboard">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Reports - CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+    <nav class="navbar" id="main-navbar"></nav>
+
+    <div id="alert-container"></div>
+
+    <main class="container">
+        <!-- Topbar -->
+        <div class="dashboard-topbar">
+            <div class="dashboard-heading">
+                <h1 data-i18n="dash.title">My Reported Issues</h1>
+                <p data-i18n="dash.subtitle">Track maintenance progress and official civic remarks in real-time</p>
+            </div>
+            <a href="submit_complaint.html" class="btn btn-primary btn-lg" data-i18n="dash.report_new">
+                + Report New Issue
+            </a>
+        </div>
+
+        <!-- Metrics KPI Cards -->
+        <div class="kpi-grid">
+            <div class="kpi-card kpi-total">
+                <div class="kpi-icon-wrap">📋</div>
+                <div>
+                    <div class="kpi-val" id="stat-total">0</div>
+                    <div class="kpi-lbl" data-i18n="dash.stat_total">Total Reports</div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-pending">
+                <div class="kpi-icon-wrap">⏳</div>
+                <div>
+                    <div class="kpi-val" id="stat-pending">0</div>
+                    <div class="kpi-lbl" data-i18n="dash.stat_pending">Pending Review</div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-inprogress">
+                <div class="kpi-icon-wrap">⚙️</div>
+                <div>
+                    <div class="kpi-val" id="stat-inprogress">0</div>
+                    <div class="kpi-lbl" data-i18n="dash.stat_inprogress">In Progress</div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-resolved">
+                <div class="kpi-icon-wrap">✅</div>
+                <div>
+                    <div class="kpi-val" id="stat-resolved">0</div>
+                    <div class="kpi-lbl" data-i18n="dash.stat_resolved">Resolved</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="filter-toolbar">
+            <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="search-input" data-i18n-placeholder="dash.search_placeholder" placeholder="Search by category, description, location...">
+            </div>
+            <div class="filter-pills">
+                <button class="filter-pill active" data-filter="all" onclick="setFilter('all')" data-i18n="filter.all">All</button>
+                <button class="filter-pill" data-filter="Pending" onclick="setFilter('Pending')" data-i18n="status.pending">Pending</button>
+                <button class="filter-pill" data-filter="In Progress" onclick="setFilter('In Progress')" data-i18n="status.in_progress">In Progress</button>
+                <button class="filter-pill" data-filter="Resolved" onclick="setFilter('Resolved')" data-i18n="status.resolved">Resolved</button>
+            </div>
+        </div>
+
+        <!-- Complaints Grid -->
+        <div class="complaints-grid" id="complaints-container">
+            <div class="empty-state">
+                <div class="empty-icon">⏳</div>
+                <h3 data-i18n="dash.loading_title">Loading your reports...</h3>
+                <p data-i18n="dash.loading_sub">Fetching the latest updates from municipal databases.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modern Unified Footer -->
+    <footer id="site-footer" class="site-footer"></footer>
+
+    <!-- Locales, Redesign Keys, i18n, API & UI Engine -->
+    <script src="js/locales-bundle.js?v=3"></script>
+    <script src="js/i18n.js?v=3"></script>
+    <script src="js/api.js?v=3"></script>
+    <script src="js/ui.js?v=3"></script>
+    <script>
+        requireAuth('user');
+
+        let allComplaints = [];
+        let activeFilter = 'all';
+        let searchQuery = '';
+        let hasLoaded = false;
+        let loadErrorMsg = null;
+
+        const categoryIcons = {
+            'Water Leakage': '🚰',
+            'Garbage Dumping': '🗑️',
+            'Broken Streetlight': '💡',
+            'Pothole': '🕳️',
+            'Damaged Traffic Sign': '🚦',
+            'Drainage/Waterlogging': '🌧️',
+            'Damaged Public Property': '🏚️',
+            'Other': '❓'
+        };
+
+        function setFilter(filter) {
+            activeFilter = filter;
+            document.querySelectorAll('.filter-pill').forEach(pill => {
+                pill.classList.toggle('active', pill.dataset.filter === filter);
+            });
+            renderComplaints();
+        }
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            searchQuery = e.target.value.toLowerCase().trim();
+            renderComplaints();
+        });
+
+        function updateStats() {
+            document.getElementById('stat-total').textContent = allComplaints.length;
+            document.getElementById('stat-pending').textContent = allComplaints.filter(c => c.status === 'Pending').length;
+            document.getElementById('stat-inprogress').textContent = allComplaints.filter(c => c.status === 'In Progress').length;
+            document.getElementById('stat-resolved').textContent = allComplaints.filter(c => c.status === 'Resolved').length;
+        }
+
+        function renderComplaints() {
+            const container = document.getElementById('complaints-container');
+
+            if (!hasLoaded && !loadErrorMsg) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">⏳</div>
+                        <h3>${escapeHtml(t('dash.loading_title'))}</h3>
+                        <p>${escapeHtml(t('dash.loading_sub'))}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            if (loadErrorMsg) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">⚠️</div>
+                        <h3>${escapeHtml(t('dash.load_failed'))}</h3>
+                        <p>${escapeHtml(loadErrorMsg)}</p>
+                        <button onclick="loadComplaints()" class="btn btn-secondary">${escapeHtml(t('dash.try_again'))}</button>
+                    </div>
+                `;
+                return;
+            }
+
+            let filtered = allComplaints;
+
+            if (activeFilter !== 'all') {
+                filtered = filtered.filter(c => c.status === activeFilter);
+            }
+
+            if (searchQuery) {
+                filtered = filtered.filter(c => {
+                    const translatedCat = window.CivicI18n.translateCategory(c.category || '').toLowerCase();
+                    return (
+                        (c.category && c.category.toLowerCase().includes(searchQuery)) ||
+                        translatedCat.includes(searchQuery) ||
+                        (c.description && c.description.toLowerCase().includes(searchQuery)) ||
+                        (c.location && c.location.toLowerCase().includes(searchQuery)) ||
+                        (`cp${c.id}`.includes(searchQuery))
+                    );
+                });
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">🍃</div>
+                        <h3>${escapeHtml(t('dash.empty_title'))}</h3>
+                        <p>${escapeHtml(allComplaints.length === 0 ? t('dash.empty_none') : t('dash.empty_filter'))}</p>
+                        ${allComplaints.length === 0 ? `<a href="submit_complaint.html" class="btn btn-primary">${escapeHtml(t('dash.report_first'))}</a>` : ''}
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(c => {
+                const icon = categoryIcons[c.category] || '📌';
+                const statusClass = `status-${c.status.toLowerCase().replace(/\s+/g, '-')}`;
+                const statusLabel = window.CivicI18n.translateStatus(c.status);
+                const categoryLabel = window.CivicI18n.translateCategory(c.category);
+                const photoSrc = c.photo_filename ? `${UPLOADS_URL}${c.photo_filename}` : null;
+
+                return `
+                    <div class="complaint-card">
+                        ${photoSrc ? `
+                        <div class="complaint-photo-box" onclick="openLightbox('${photoSrc}')" title="${escapeHtml(t('dash.click_enlarge'))}">
+                            <img src="${photoSrc}" alt="${escapeHtml(categoryLabel)}" loading="lazy">
+                            <span class="photo-badge">${escapeHtml(t('dash.view_photo'))}</span>
+                        </div>
+                        ` : ''}
+
+                        <div class="complaint-body">
+                            <div class="complaint-top">
+                                <span class="complaint-id">#CP${c.id}</span>
+                                <span class="status-badge ${statusClass}">
+                                    <span class="status-dot"></span>
+                                    ${escapeHtml(statusLabel)}
+                                </span>
+                            </div>
+
+                            <div class="complaint-title">
+                                <span>${icon}</span>
+                                <span>${escapeHtml(categoryLabel)}</span>
+                            </div>
+
+                            <p class="complaint-desc">${escapeHtml(c.description)}</p>
+
+                            <div class="complaint-footer-meta">
+                                <div class="meta-row">
+                                    <span>📍</span>
+                                    <strong>${escapeHtml(t('dash.location_label'))}</strong>
+                                    <span>${escapeHtml(c.location)}</span>
+                                </div>
+                                <div class="meta-row">
+                                    <span>📅</span>
+                                    <strong>${escapeHtml(t('dash.reported_label'))}</strong>
+                                    <span>${escapeHtml(formatRelativeTime(c.timestamp))}</span>
+                                </div>
+                            </div>
+
+                            ${c.admin_remark ? `
+                            <div class="admin-response-box">
+                                <div class="admin-response-header">
+                                    <span>🛡️</span>
+                                    <span>${escapeHtml(t('dash.official_response'))}</span>
+                                </div>
+                                <div class="admin-response-text">${escapeHtml(c.admin_remark)}</div>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.addEventListener('civicpulse:langchange', () => {
+            renderComplaints();
+        });
+
+        async function loadComplaints() {
+            loadErrorMsg = null;
+            try {
+                allComplaints = await apiCall('/user/complaints');
+                hasLoaded = true;
+                updateStats();
+                renderComplaints();
+            } catch (err) {
+                loadErrorMsg = err.message;
+                showAlert(err.message, 'error');
+                renderComplaints();
+            }
+        }
+
+        loadComplaints();
+    </script>
+</body>
+</html>

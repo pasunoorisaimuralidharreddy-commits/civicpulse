@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.admin_dashboard">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Command Center - CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+    <nav class="navbar" id="main-navbar"></nav>
+
+    <div id="alert-container"></div>
+
+    <main class="container">
+        <!-- Topbar -->
+        <div class="dashboard-topbar">
+            <div class="dashboard-heading">
+                <h1 data-i18n="admin.title">Municipal Command Center</h1>
+                <p data-i18n="admin.subtitle">Monitor civic reports, dispatch repair crews, and publish verified resolution remarks</p>
+            </div>
+            <button onclick="exportCSV()" class="btn btn-secondary btn-lg" data-i18n="admin.export_csv">
+                📥 Export CSV Report
+            </button>
+        </div>
+
+        <!-- KPI Metrics Grid -->
+        <div class="kpi-grid">
+            <div class="kpi-card kpi-total">
+                <div class="kpi-icon-wrap">📊</div>
+                <div>
+                    <div class="kpi-val" id="stat-total">0</div>
+                    <div class="kpi-lbl" data-i18n="admin.stat_total">Total Reports</div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-pending">
+                <div class="kpi-icon-wrap">⚠️</div>
+                <div>
+                    <div class="kpi-val" id="stat-pending">0</div>
+                    <div class="kpi-lbl" data-i18n="admin.stat_pending">Needs Action</div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-inprogress">
+                <div class="kpi-icon-wrap">🛠️</div>
+                <div>
+                    <div class="kpi-val" id="stat-inprogress">0</div>
+                    <div class="kpi-lbl" data-i18n="admin.stat_inprogress">In Progress</div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-resolved">
+                <div class="kpi-icon-wrap">✅</div>
+                <div>
+                    <div class="kpi-val" id="stat-resolved">0</div>
+                    <div class="kpi-lbl" data-i18n="admin.stat_resolved">Resolved</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="filter-toolbar">
+            <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="admin-search" data-i18n-placeholder="admin.search_placeholder" placeholder="Search by ID, citizen, category, location...">
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+                <select id="category-filter" class="form-input no-icon" style="width: auto; padding: 0.45rem 0.85rem; font-size: 0.825rem;" onchange="applyFilters()">
+                    <option value="all" data-i18n="filter.all_categories">All Categories</option>
+                    <option value="Water Leakage" data-i18n="cat.water_leakage">Water Leakage</option>
+                    <option value="Garbage Dumping" data-i18n="cat.garbage_dumping">Garbage Dumping</option>
+                    <option value="Broken Streetlight" data-i18n="cat.broken_streetlight">Broken Streetlight</option>
+                    <option value="Pothole" data-i18n="cat.pothole">Pothole / Road</option>
+                    <option value="Damaged Traffic Sign" data-i18n="cat.damaged_traffic_sign">Traffic Sign</option>
+                    <option value="Drainage/Waterlogging" data-i18n="cat.drainage_waterlogging">Drainage / Flood</option>
+                    <option value="Damaged Public Property" data-i18n="cat.damaged_public_property">Public Property</option>
+                    <option value="Other" data-i18n="cat.other">Other</option>
+                </select>
+
+                <div class="filter-pills">
+                    <button class="filter-pill active" data-filter="all" onclick="setAdminStatusFilter('all')" data-i18n="filter.all">All</button>
+                    <button class="filter-pill" data-filter="Pending" onclick="setAdminStatusFilter('Pending')" data-i18n="status.pending">Pending</button>
+                    <button class="filter-pill" data-filter="In Progress" onclick="setAdminStatusFilter('In Progress')" data-i18n="status.in_progress">In Progress</button>
+                    <button class="filter-pill" data-filter="Resolved" onclick="setAdminStatusFilter('Resolved')" data-i18n="status.resolved">Resolved</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Table Card -->
+        <div class="admin-table-card">
+            <div class="table-header-bar">
+                <h2 id="table-title">All Incident Reports (<span id="showing-count">0</span>)</h2>
+            </div>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th data-i18n="admin.th_id">Report ID</th>
+                            <th data-i18n="admin.th_citizen">Citizen</th>
+                            <th data-i18n="admin.th_category">Category</th>
+                            <th data-i18n="admin.th_location">Location</th>
+                            <th data-i18n="admin.th_reported">Reported</th>
+                            <th data-i18n="admin.th_evidence">Evidence</th>
+                            <th data-i18n="admin.th_status">Current Status</th>
+                            <th data-i18n="admin.th_manage">Manage</th>
+                        </tr>
+                    </thead>
+                    <tbody id="complaints-table-body">
+                        <tr><td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);" data-i18n="admin.loading_table">Loading complaints database...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modern Unified Footer -->
+    <footer id="site-footer" class="site-footer"></footer>
+
+    <!-- Locales, Redesign Keys, i18n, API & UI Engine -->
+    <script src="js/locales-bundle.js?v=3"></script>
+    <script src="js/i18n.js?v=3"></script>
+    <script src="js/api.js?v=3"></script>
+    <script src="js/ui.js?v=3"></script>
+    <script>
+        requireAuth('admin');
+
+        let allComplaints = [];
+        let statusFilter = 'all';
+        let categoryFilter = 'all';
+        let searchQuery = '';
+        let hasLoaded = false;
+        const openDrawerIds = new Set();
+
+        const categoryIcons = {
+            'Water Leakage': '🚰',
+            'Garbage Dumping': '🗑️',
+            'Broken Streetlight': '💡',
+            'Pothole': '🕳️',
+            'Damaged Traffic Sign': '🚦',
+            'Drainage/Waterlogging': '🌧️',
+            'Damaged Public Property': '🏚️',
+            'Other': '❓'
+        };
+
+        function setAdminStatusFilter(status) {
+            statusFilter = status;
+            document.querySelectorAll('.filter-pills .filter-pill').forEach(pill => {
+                pill.classList.toggle('active', pill.dataset.filter === status);
+            });
+            applyFilters();
+        }
+
+        document.getElementById('admin-search').addEventListener('input', (e) => {
+            searchQuery = e.target.value.toLowerCase().trim();
+            applyFilters();
+        });
+
+        function applyFilters() {
+            categoryFilter = document.getElementById('category-filter').value;
+            renderTable();
+        }
+
+        function updateStats() {
+            document.getElementById('stat-total').textContent = allComplaints.length;
+            document.getElementById('stat-pending').textContent = allComplaints.filter(c => c.status === 'Pending').length;
+            document.getElementById('stat-inprogress').textContent = allComplaints.filter(c => c.status === 'In Progress').length;
+            document.getElementById('stat-resolved').textContent = allComplaints.filter(c => c.status === 'Resolved').length;
+        }
+
+        function updateTableTitle(count) {
+            const heading = document.getElementById('table-title');
+            if (heading) {
+                heading.textContent = t('admin.table_title', { count });
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('complaints-table-body');
+
+            if (!hasLoaded) {
+                updateTableTitle(0);
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);">${escapeHtml(t('admin.loading_table'))}</td></tr>`;
+                return;
+            }
+
+            let filtered = allComplaints;
+
+            if (statusFilter !== 'all') {
+                filtered = filtered.filter(c => c.status === statusFilter);
+            }
+
+            if (categoryFilter !== 'all') {
+                filtered = filtered.filter(c => c.category === categoryFilter);
+            }
+
+            if (searchQuery) {
+                filtered = filtered.filter(c => {
+                    const translatedCat = window.CivicI18n.translateCategory(c.category || '').toLowerCase();
+                    return (
+                        (`cp${c.id}`.includes(searchQuery)) ||
+                        (c.username && c.username.toLowerCase().includes(searchQuery)) ||
+                        (c.category && c.category.toLowerCase().includes(searchQuery)) ||
+                        translatedCat.includes(searchQuery) ||
+                        (c.location && c.location.toLowerCase().includes(searchQuery)) ||
+                        (c.description && c.description.toLowerCase().includes(searchQuery))
+                    );
+                });
+            }
+
+            updateTableTitle(filtered.length);
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" style="text-align: center; padding: 4rem 1rem; color: var(--text-muted);">
+                            <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🔎</div>
+                            <strong style="font-size: 1.1rem; color: var(--text-main);">${escapeHtml(t('admin.empty_title'))}</strong>
+                            <p style="margin-top: 0.25rem;">${escapeHtml(t('admin.empty_sub'))}</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            const intlLocale = window.CivicI18n.getIntlLocale();
+
+            tbody.innerHTML = filtered.map(c => {
+                const icon = categoryIcons[c.category] || '📌';
+                const statusClass = `status-${c.status.toLowerCase().replace(/\s+/g, '-')}`;
+                const statusLabel = window.CivicI18n.translateStatus(c.status);
+                const categoryLabel = window.CivicI18n.translateCategory(c.category);
+                const photoSrc = c.photo_filename ? `${UPLOADS_URL}${c.photo_filename}` : null;
+                const isOpen = openDrawerIds.has(c.id);
+
+                return `
+                    <tr>
+                        <td>
+                            <span class="complaint-table-id">#CP${c.id}</span>
+                        </td>
+                        <td>
+                            <div class="user-cell">
+                                <div class="avatar-circle" style="width: 24px; height: 24px; font-size: 0.7rem;">${escapeHtml((c.username || 'U').charAt(0).toUpperCase())}</div>
+                                <span>${escapeHtml(c.username)}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 500;">
+                                <span>${icon}</span>
+                                <span>${escapeHtml(categoryLabel)}</span>
+                            </span>
+                        </td>
+                        <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(c.location)}">
+                            📍 ${escapeHtml(c.location)}
+                        </td>
+                        <td style="white-space: nowrap; font-size: 0.825rem; color: var(--text-muted);">
+                            ${escapeHtml(formatRelativeTime(c.timestamp))}
+                        </td>
+                        <td>
+                            ${photoSrc ? `
+                            <img src="${photoSrc}" alt="${escapeHtml(t('admin.th_evidence'))}" class="thumb-mini" onclick="openLightbox('${photoSrc}')" title="${escapeHtml(t('dash.click_enlarge'))}">
+                            ` : `<span style="color: var(--text-subtle); font-size: 0.8rem;">${escapeHtml(t('admin.none'))}</span>`}
+                        </td>
+                        <td>
+                            <span class="status-badge ${statusClass}">
+                                <span class="status-dot"></span>
+                                ${escapeHtml(statusLabel)}
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-secondary" onclick="toggleDetails(${c.id})">
+                                ${escapeHtml(t('admin.manage_btn'))}
+                            </button>
+                        </td>
+                    </tr>
+
+                    <!-- Expandable Management Drawer -->
+                    <tr id="details-${c.id}" class="expanded-row" style="display: ${isOpen ? 'table-row' : 'none'};">
+                        <td colspan="8">
+                            <div class="expanded-drawer">
+                                <div class="drawer-photo-side">
+                                    <h4 style="margin-bottom: 0.75rem; font-size: 0.9rem; text-transform: uppercase; color: var(--text-subtle);">${escapeHtml(t('admin.photo_evidence'))}</h4>
+                                    ${photoSrc ? `
+                                    <img src="${photoSrc}" alt="${escapeHtml(categoryLabel)}" onclick="openLightbox('${photoSrc}')" title="${escapeHtml(t('admin.click_high_res'))}">
+                                    <p style="font-size: 0.75rem; color: var(--text-subtle); margin-top: 0.35rem;">${escapeHtml(t('admin.click_enlarge_hint'))}</p>
+                                    ` : `
+                                    <div style="background: var(--bg-muted); height: 160px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: var(--text-subtle); border: 1px dashed var(--border);">
+                                        ${escapeHtml(t('admin.no_photo'))}
+                                    </div>`}
+
+                                    <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border);">
+                                        <div style="font-size: 0.8rem; color: var(--text-muted);"><strong>${escapeHtml(t('admin.reporter'))}</strong> ${escapeHtml(c.username)}</div>
+                                        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;"><strong>${escapeHtml(t('admin.exact_location'))}</strong> ${escapeHtml(c.location)}</div>
+                                        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;"><strong>${escapeHtml(t('admin.report_time'))}</strong> ${escapeHtml(new Date(c.timestamp).toLocaleString(intlLocale))}</div>
+                                    </div>
+                                </div>
+
+                                <div class="drawer-action-side">
+                                    <h4 style="margin-bottom: 0.5rem; font-size: 0.9rem; text-transform: uppercase; color: var(--text-subtle);">${escapeHtml(t('admin.issue_desc'))}</h4>
+                                    <div style="background: var(--bg-muted); padding: 0.85rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem; font-size: 0.925rem; border-left: 3px solid var(--primary-light);">
+                                        ${escapeHtml(c.description)}
+                                    </div>
+
+                                    <form onsubmit="updateComplaint(event, ${c.id})">
+                                        <div style="display: grid; grid-template-columns: 200px 1fr; gap: 1rem; align-items: start;">
+                                            <div class="form-group">
+                                                <label class="form-label" for="status-${c.id}">${escapeHtml(t('admin.update_status'))}</label>
+                                                <select id="status-${c.id}" class="form-input no-icon">
+                                                    <option value="Pending" ${c.status === 'Pending' ? 'selected' : ''}>⏳ ${escapeHtml(t('status.pending'))}</option>
+                                                    <option value="In Progress" ${c.status === 'In Progress' ? 'selected' : ''}>⚙️ ${escapeHtml(t('status.in_progress'))}</option>
+                                                    <option value="Resolved" ${c.status === 'Resolved' ? 'selected' : ''}>✅ ${escapeHtml(t('status.resolved'))}</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="form-group">
+                                                <label class="form-label" for="remark-${c.id}">${escapeHtml(t('admin.official_remark'))}</label>
+                                                <textarea id="remark-${c.id}" class="form-input no-icon" rows="3" placeholder="${escapeHtml(t('admin.remark_placeholder'))}">${escapeHtml(c.admin_remark || '')}</textarea>
+
+                                                <!-- Quick Preset Remarks -->
+                                                <div class="quick-remarks">
+                                                    <span style="font-size: 0.75rem; color: var(--text-subtle); align-self: center;">${escapeHtml(t('admin.quick_fill'))}</span>
+                                                    <span class="remark-chip" onclick="fillRemarkKey(${c.id}, 'admin.chip_inspection_text')">${escapeHtml(t('admin.chip_inspection'))}</span>
+                                                    <span class="remark-chip" onclick="fillRemarkKey(${c.id}, 'admin.chip_crew_text')">${escapeHtml(t('admin.chip_crew'))}</span>
+                                                    <span class="remark-chip" onclick="fillRemarkKey(${c.id}, 'admin.chip_parts_text')">${escapeHtml(t('admin.chip_parts'))}</span>
+                                                    <span class="remark-chip" onclick="fillRemarkKey(${c.id}, 'admin.chip_done_text')">${escapeHtml(t('admin.chip_done'))}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 0.75rem;">
+                                            <button type="button" class="btn btn-sm btn-secondary" onclick="toggleDetails(${c.id})">${escapeHtml(t('admin.close'))}</button>
+                                            <button type="submit" id="save-btn-${c.id}" class="btn btn-sm btn-primary">${escapeHtml(t('admin.save_changes'))}</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function toggleDetails(id) {
+            const row = document.getElementById(`details-${id}`);
+            if (row) {
+                const show = row.style.display === 'none';
+                row.style.display = show ? 'table-row' : 'none';
+                if (show) openDrawerIds.add(id);
+                else openDrawerIds.delete(id);
+            }
+        }
+
+        function fillRemarkKey(id, key) {
+            const textarea = document.getElementById(`remark-${id}`);
+            if (textarea) {
+                textarea.value = t(key);
+            }
+        }
+
+        async function updateComplaint(e, id) {
+            e.preventDefault();
+            const btn = document.getElementById(`save-btn-${id}`);
+            btn.disabled = true;
+            btn.textContent = t('admin.saving');
+
+            const status = document.getElementById(`status-${id}`).value;
+            const admin_remark = document.getElementById(`remark-${id}`).value.trim();
+
+            try {
+                const res = await apiCall(`/admin/complaints/${id}`, {
+                    method: 'PUT',
+                    body: { status, admin_remark }
+                });
+
+                showAlert(t('admin.update_success', { id }), 'success');
+
+                const item = allComplaints.find(c => c.id === id);
+                if (item) {
+                    item.status = res.complaint.status;
+                    item.admin_remark = res.complaint.admin_remark;
+                }
+
+                updateStats();
+                renderTable();
+            } catch (err) {
+                showAlert(err.message, 'error');
+                btn.disabled = false;
+                btn.textContent = t('admin.save_changes');
+            }
+        }
+
+        function exportCSV() {
+            if (allComplaints.length === 0) {
+                showAlert(t('admin.no_export'), 'info');
+                return;
+            }
+
+            const headers = [
+                t('csv.id'), t('csv.citizen'), t('csv.category'), t('csv.description'),
+                t('csv.location'), t('csv.status'), t('csv.remark'), t('csv.timestamp')
+            ];
+            const rows = allComplaints.map(c => [
+                c.id,
+                `"${(c.username || '').replace(/"/g, '""')}"`,
+                `"${window.CivicI18n.translateCategory(c.category || '').replace(/"/g, '""')}"`,
+                `"${(c.description || '').replace(/"/g, '""')}"`,
+                `"${(c.location || '').replace(/"/g, '""')}"`,
+                `"${window.CivicI18n.translateStatus(c.status || '').replace(/"/g, '""')}"`,
+                `"${(c.admin_remark || '').replace(/"/g, '""')}"`,
+                c.timestamp
+            ]);
+
+            // Include UTF-8 BOM so Excel displays Telugu/Hindi/Arabic/CJK properly!
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `civicpulse_reports_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            showAlert(t('admin.export_success'), 'success');
+        }
+
+        window.addEventListener('civicpulse:langchange', () => {
+            renderTable();
+        });
+
+        async function loadComplaints() {
+            try {
+                allComplaints = await apiCall('/admin/complaints');
+                hasLoaded = true;
+                updateStats();
+                renderTable();
+            } catch (err) {
+                showAlert(err.message, 'error');
+            }
+        }
+
+        loadComplaints();
+    </script>
+</body>
+</html>

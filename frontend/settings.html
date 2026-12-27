@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.settings">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+    <nav class="navbar" id="main-navbar"></nav>
+    <div id="alert-container"></div>
+
+    <main class="container" style="max-width: 860px;">
+        <div class="dashboard-topbar reveal is-visible">
+            <div class="dashboard-heading">
+                <h1 data-i18n="settings.title">Platform Settings</h1>
+                <p data-i18n="settings.subtitle">Customize language, intro experience, visual effects, and session preferences</p>
+            </div>
+        </div>
+
+        <div class="glass-card settings-card reveal is-visible reveal-delay-1">
+            <h2 style="font-size: 1.15rem; margin-bottom: 0.5rem;" data-i18n="settings.appearance_title">Visual &amp; Intro Preferences</h2>
+
+            <div class="settings-row">
+                <div>
+                    <h3 data-i18n="settings.language_title">Interface Language</h3>
+                    <p data-i18n="settings.language_desc">Switch across all 15 supported languages including Arabic RTL.</p>
+                </div>
+                <select id="settings-lang-select" class="form-input no-icon" style="width: auto; min-width: 190px;" onchange="window.CivicI18n.setLanguage(this.value); showAlert(t('settings.saved_toast'), 'success');"></select>
+            </div>
+
+            <div class="settings-row">
+                <div>
+                    <h3 data-i18n="settings.skip_intro_title">Skip Introduction Screen</h3>
+                    <p data-i18n="settings.skip_intro_desc">Jump straight to the homepage when opening CivicPulse.</p>
+                </div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="toggle-skip-intro">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="settings-row">
+                <div>
+                    <h3 data-i18n="settings.particles_title">Animated Red Particles</h3>
+                    <p data-i18n="settings.particles_desc">Display subtle background particle connections on the deep black canvas.</p>
+                </div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="toggle-particles">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="settings-row">
+                <div>
+                    <h3 data-i18n="settings.motion_title">Reduce Motion</h3>
+                    <p data-i18n="settings.motion_desc">Minimize transitions and animations for comfort or battery savings.</p>
+                </div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="toggle-motion">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="glass-card settings-card reveal is-visible reveal-delay-2">
+            <h2 style="font-size: 1.15rem; margin-bottom: 0.5rem;" data-i18n="settings.session_title">Account &amp; Session</h2>
+
+            <div class="settings-row">
+                <div>
+                    <h3 data-i18n="footer.replay_intro">Replay Intro</h3>
+                    <p data-i18n="settings.replay_desc">Preview the full-screen cinematic red &amp; black welcome sequence.</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline" onclick="window.CivicUI.replayIntro()" data-i18n="footer.replay_intro">Replay Intro</button>
+            </div>
+
+            <div class="settings-row" id="settings-logout-row" style="display: none;">
+                <div>
+                    <h3 data-i18n="nav.logout">Logout</h3>
+                    <p id="settings-user-label">-</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="logout()" data-i18n="nav.logout">Logout</button>
+            </div>
+        </div>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+
+    <script src="js/locales-bundle.js?v=3"></script>
+    <script src="js/i18n.js?v=3"></script>
+    <script src="js/api.js?v=3"></script>
+    <script src="js/ui.js?v=3"></script>
+    <script>
+        const langSelect = document.getElementById('settings-lang-select');
+        const skipToggle = document.getElementById('toggle-skip-intro');
+        const particlesToggle = document.getElementById('toggle-particles');
+        const motionToggle = document.getElementById('toggle-motion');
+
+        function populateLangSelect() {
+            const current = window.CivicI18n.getLanguage();
+            langSelect.innerHTML = window.CivicI18n.SUPPORTED_LANGUAGES.map(l =>
+                `<option value="${l.code}" ${l.code === current ? 'selected' : ''}>${l.flag} ${l.nativeName} (${l.name})</option>`
+            ).join('');
+        }
+
+        populateLangSelect();
+        skipToggle.checked = localStorage.getItem('civicpulse_skip_intro') === 'true';
+        particlesToggle.checked = localStorage.getItem('civicpulse_particles') !== 'false';
+        motionToggle.checked = localStorage.getItem('civicpulse_reduce_motion') === 'true';
+
+        skipToggle.addEventListener('change', () => {
+            if (skipToggle.checked) localStorage.setItem('civicpulse_skip_intro', 'true');
+            else localStorage.removeItem('civicpulse_skip_intro');
+            showAlert(t('settings.saved_toast'), 'success');
+        });
+
+        particlesToggle.addEventListener('change', () => {
+            localStorage.setItem('civicpulse_particles', particlesToggle.checked ? 'true' : 'false');
+            const canvas = document.getElementById('bg-particles-canvas');
+            if (canvas) canvas.style.display = particlesToggle.checked ? 'block' : 'none';
+            if (particlesToggle.checked) window.CivicUI.initParticles('bg-particles-canvas', 36, 0.35);
+            showAlert(t('settings.saved_toast'), 'success');
+        });
+
+        motionToggle.addEventListener('change', () => {
+            localStorage.setItem('civicpulse_reduce_motion', motionToggle.checked ? 'true' : 'false');
+            window.CivicUI.applyMotionPreference();
+            showAlert(t('settings.saved_toast'), 'success');
+        });
+
+        const user = getUser();
+        if (user && getToken()) {
+            document.getElementById('settings-logout-row').style.display = 'flex';
+            document.getElementById('settings-user-label').textContent = user.username;
+        }
+
+        window.addEventListener('civicpulse:langchange', () => {
+            populateLangSelect();
+        });
+    </script>
+</body>
+</html>

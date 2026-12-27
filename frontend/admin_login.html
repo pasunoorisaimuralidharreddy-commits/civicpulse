@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.admin_login">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+    <nav class="navbar" id="main-navbar"></nav>
+    <div id="alert-container"></div>
+
+    <main class="container" style="display: flex; align-items: center; justify-content: center;">
+        <div class="auth-card-modern reveal is-visible" style="width: 100%; max-width: 450px;">
+            <div class="auth-header">
+                <div class="intro-logo-core" style="width: 66px; height: 66px; font-size: 1.75rem; margin: 0 auto 1.15rem; border-radius: 18px;">🛡️</div>
+                <div class="hero-pill" style="margin: 0 auto 0.9rem;">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span data-i18n="admin_login.badge">RESTRICTED ACCESS</span>
+                </div>
+                <h1 style="font-size: 1.65rem; margin-bottom: 0.4rem;" data-i18n="admin_login.title">Admin Command Login</h1>
+                <p style="font-size: 0.9rem; color: var(--text-secondary);" data-i18n="admin_login.subtitle">
+                    Authorized municipal administrators only
+                </p>
+            </div>
+
+            <form id="admin-login-form" autocomplete="off">
+                <div class="form-group">
+                    <label class="form-label" for="admin-username" data-i18n="admin_login.username">Admin Username</label>
+                    <div class="input-wrapper">
+                        <span class="input-icon">🛡️</span>
+                        <input
+                            type="text"
+                            id="admin-username"
+                            class="form-input"
+                            data-i18n-placeholder="admin_login.username_ph"
+                            placeholder="Enter admin username"
+                            required
+                            autocomplete="username">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="admin-password" data-i18n="admin_login.password">Admin Password</label>
+                    <div class="input-wrapper">
+                        <span class="input-icon">🔒</span>
+                        <input
+                            type="password"
+                            id="admin-password"
+                            class="form-input"
+                            data-i18n-placeholder="auth.password_placeholder"
+                            placeholder="••••••••"
+                            required
+                            autocomplete="current-password">
+                        <button type="button" class="password-toggle" data-i18n-aria-label="auth.toggle_password" onclick="toggleAdminPw()">👁️</button>
+                    </div>
+                </div>
+
+                <button type="submit" id="admin-login-btn" class="btn btn-primary btn-block btn-lg" style="margin-top: 1.4rem;" data-i18n="admin_login.submit">
+                    Enter Command Center
+                </button>
+            </form>
+
+            <div style="margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid var(--border); text-align: center;">
+                <a href="index.html#auth" class="btn btn-ghost btn-sm" data-i18n="admin_login.back_citizen">
+                    ← Back to Citizen Login
+                </a>
+            </div>
+        </div>
+    </main>
+
+    <footer id="site-footer" class="site-footer"></footer>
+
+    <script src="js/locales-bundle.js?v=3"></script>
+    <script src="js/i18n.js?v=3"></script>
+    <script src="js/api.js?v=3"></script>
+    <script src="js/ui.js?v=3"></script>
+    <script>
+        // Redirect if already signed in as admin
+        const existing = getUser();
+        if (existing && getToken() && existing.role === 'admin') {
+            window.location.href = 'admin_dashboard.html';
+        }
+
+        function toggleAdminPw() {
+            const field = document.getElementById('admin-password');
+            field.type = field.type === 'password' ? 'text' : 'password';
+        }
+
+        window.addEventListener('civicpulse:langchange', () => {
+            const btn = document.getElementById('admin-login-btn');
+            if (btn) btn.textContent = btn.disabled ? t('auth.signing_in') : t('admin_login.submit');
+        });
+
+        document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('admin-login-btn');
+            const username = document.getElementById('admin-username').value.trim();
+            const password = document.getElementById('admin-password').value;
+
+            btn.disabled = true;
+            btn.textContent = t('auth.signing_in');
+
+            try {
+                const response = await fetch(`${API_URL}/auth/admin/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    const msg = window.CivicI18n ? window.CivicI18n.translateBackendMessage(data.error) : data.error;
+                    throw new Error(msg || t('err.invalid_credentials'));
+                }
+
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('user', JSON.stringify(data.user));
+                localStorage.setItem('role', data.user.role);
+
+                showAlert(t('auth.login_success'), 'success');
+                setTimeout(() => {
+                    window.location.href = 'admin_dashboard.html';
+                }, 500);
+            } catch (err) {
+                showAlert(err.message, 'error');
+                btn.disabled = false;
+                btn.textContent = t('admin_login.submit');
+            }
+        });
+    </script>
+</body>
+</html>

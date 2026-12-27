@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.login">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CivicPulse - Community Problem Reporter</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+    <!-- Full-Screen Cinematic Red & Black Introduction Overlay -->
+    <div id="intro-overlay" class="intro-overlay" role="dialog" aria-modal="true" data-i18n-aria-label="intro.badge">
+        <canvas id="intro-particles" class="intro-particles-canvas" aria-hidden="true"></canvas>
+        <div class="intro-glow-orb" aria-hidden="true"></div>
+        <div class="intro-scanline" aria-hidden="true"></div>
+
+        <div class="intro-lang-corner" id="intro-lang-mount"></div>
+
+        <div class="intro-content">
+            <div class="intro-logo-wrap">
+                <div class="intro-logo-ring" aria-hidden="true"></div>
+                <div class="intro-logo-core">CP</div>
+            </div>
+            <div class="intro-brand-tag" data-i18n="intro.badge">NEXT-GEN CIVIC COMMAND</div>
+            <h1 class="intro-headline">
+                <span data-i18n="intro.headline_pre">The Future of</span>
+                <span class="glow-red" data-i18n="intro.headline_accent">Civic Action</span>
+            </h1>
+            <p class="intro-subtitle" data-i18n="intro.subtitle">
+                Report infrastructure issues in seconds, track municipal response in real time, and hold your city accountable with transparent photo verification.
+            </p>
+            <div class="intro-actions">
+                <button type="button" class="btn btn-primary btn-lg" onclick="enterSite('#auth')" data-i18n="intro.get_started">
+                    GET STARTED
+                </button>
+                <button type="button" class="btn btn-secondary btn-lg" onclick="enterSite('#about')" data-i18n="intro.explore_more">
+                    EXPLORE MORE
+                </button>
+            </div>
+            <label class="intro-skip-row">
+                <input type="checkbox" id="skip-intro-checkbox" onchange="toggleSkipIntroPref(this.checked)">
+                <span data-i18n="intro.skip_label">Skip intro next time</span>
+            </label>
+        </div>
+    </div>
+
+    <!-- Unified Sticky Futuristic Navbar -->
+    <nav class="navbar" id="main-navbar"></nav>
+
+    <div id="alert-container"></div>
+
+    <!-- Animated Hero + Integrated Auth Portal -->
+    <section class="hero-section" id="home">
+        <div class="reveal is-visible">
+            <div class="hero-pill">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span data-i18n="hero.pill">Civic Tech Platform</span>
+            </div>
+            <h1 class="hero-headline" data-i18n="hero.headline">
+                Empowering communities to report, track, &amp; resolve issues.
+            </h1>
+            <div class="hero-cta-row">
+                <a href="#auth" class="btn btn-primary btn-lg" data-i18n="hero.report_btn">Report an Issue</a>
+                <a href="#features" class="btn btn-secondary btn-lg" data-i18n="hero.explore_btn">Explore Platform</a>
+            </div>
+            <ul class="hero-features">
+                <li class="hero-feature-item">
+                    <span class="feature-check">✓</span>
+                    <span data-i18n="hero.feature1">Direct reporting to municipal authorities with photo evidence</span>
+                </li>
+                <li class="hero-feature-item">
+                    <span class="feature-check">✓</span>
+                    <span data-i18n="hero.feature2">Transparent real-time status tracking (Pending → In Progress → Resolved)</span>
+                </li>
+                <li class="hero-feature-item">
+                    <span class="feature-check">✓</span>
+                    <span data-i18n="hero.feature3">Official admin feedback and updates directly on your dashboard</span>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Auth Card -->
+        <div id="auth" class="reveal is-visible reveal-delay-1">
+            <div class="auth-card-modern">
+                <div class="auth-header">
+                    <h2 id="auth-title" data-i18n="auth.welcome_title">Welcome back</h2>
+                    <p id="auth-subtitle" data-i18n="auth.welcome_subtitle">Log in with your credentials to manage community reports</p>
+                </div>
+
+                <!-- Segmented Control -->
+                <div class="segmented-control">
+                    <button type="button" class="segment-btn active" id="tab-login" onclick="setAuthMode('login')" data-i18n="auth.tab_login">Sign In</button>
+                    <button type="button" class="segment-btn" id="tab-register" onclick="setAuthMode('register')" data-i18n="auth.tab_register">Create Account</button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="login-form">
+                    <div class="form-group">
+                        <label class="form-label" for="login-username" data-i18n="auth.username">Username</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">👤</span>
+                            <input type="text" id="login-username" class="form-input" data-i18n-placeholder="auth.username_placeholder" placeholder="e.g. johndoe" required autocomplete="username">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="login-password" data-i18n="auth.password">Password</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">🔒</span>
+                            <input type="password" id="login-password" class="form-input" data-i18n-placeholder="auth.password_placeholder" placeholder="••••••••" required autocomplete="current-password">
+                            <button type="button" class="password-toggle" data-i18n-aria-label="auth.toggle_password" onclick="togglePasswordVisibility('login-password')">👁️</button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block btn-lg" style="margin-top: 1.25rem;" data-i18n="auth.sign_in_btn">
+                        Sign In to Dashboard
+                    </button>
+                </form>
+
+                <!-- Register Form -->
+                <form id="register-form" style="display: none;">
+                    <div class="form-group">
+                        <label class="form-label" for="reg-username" data-i18n="auth.choose_username">Choose Username</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">👤</span>
+                            <input type="text" id="reg-username" class="form-input" data-i18n-placeholder="auth.choose_username_placeholder" placeholder="Choose a unique username" required autocomplete="username">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="reg-password" data-i18n="auth.choose_password">Choose Password</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">🔒</span>
+                            <input type="password" id="reg-password" class="form-input" data-i18n-placeholder="auth.choose_password_placeholder" placeholder="At least 6 characters" minlength="6" required autocomplete="new-password">
+                            <button type="button" class="password-toggle" data-i18n-aria-label="auth.toggle_password" onclick="togglePasswordVisibility('reg-password')">👁️</button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="reg-submit-btn" class="btn btn-primary btn-block btn-lg" style="margin-top: 1.25rem;" data-i18n="auth.register_btn">
+                        Create Free Account
+                    </button>
+                </form>
+
+                <!-- Separate Admin Portal Link -->
+                <div class="demo-logins">
+                    <a href="admin_login.html" class="btn btn-sm btn-outline btn-block" data-i18n="admin_login.link_btn">
+                        🛡️ Admin Login
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About / Workflow Section -->
+    <section class="section" id="about">
+        <div class="section-header reveal">
+            <div class="section-eyebrow" data-i18n="about.eyebrow">HOW IT WORKS</div>
+            <h2 class="section-title" data-i18n="about.title">From Street Issue to Verified Resolution</h2>
+            <p class="section-subtitle" data-i18n="about.subtitle">Three transparent stages connect every citizen directly to municipal repair teams.</p>
+        </div>
+        <div class="steps-grid">
+            <div class="glass-card step-card reveal">
+                <div class="step-num">01</div>
+                <h3 data-i18n="about.step1_title">Capture &amp; Report</h3>
+                <p data-i18n="about.step1_desc">Select a category, attach photo evidence, and pin your exact location using one-tap GPS detection.</p>
+            </div>
+            <div class="glass-card step-card reveal reveal-delay-1">
+                <div class="step-num">02</div>
+                <h3 data-i18n="about.step2_title">Live Telemetry</h3>
+                <p data-i18n="about.step2_desc">Track status changes in real time from Pending Review to Crew Dispatched and In Progress.</p>
+            </div>
+            <div class="glass-card step-card reveal reveal-delay-2">
+                <div class="step-num">03</div>
+                <h3 data-i18n="about.step3_title">Verified Resolution</h3>
+                <p data-i18n="about.step3_desc">Receive official municipal remarks and resolution confirmation directly on your command dashboard.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="section" id="features">
+        <div class="section-header reveal">
+            <div class="section-eyebrow" data-i18n="features.eyebrow">CORE CAPABILITIES</div>
+            <h2 class="section-title" data-i18n="features.title">Engineered for Speed &amp; Transparency</h2>
+            <p class="section-subtitle" data-i18n="features.subtitle">A modern civic reporting platform designed for both everyday citizens and municipal operators.</p>
+        </div>
+        <div class="features-grid">
+            <div class="glass-card feature-card reveal">
+                <div class="feature-icon-box">📷</div>
+                <h3 data-i18n="features.f1_title">Photo Verification</h3>
+                <p data-i18n="features.f1_desc">Upload high-resolution JPG, PNG, or WEBP evidence up to 16MB with instant full-screen zoom preview.</p>
+            </div>
+            <div class="glass-card feature-card reveal reveal-delay-1">
+                <div class="feature-icon-box">⚡</div>
+                <h3 data-i18n="features.f2_title">Real-Time Tracking</h3>
+                <p data-i18n="features.f2_desc">Color-coded status pipelines and live KPI counters keep every incident visible from report to closure.</p>
+            </div>
+            <div class="glass-card feature-card reveal reveal-delay-2">
+                <div class="feature-icon-box">📍</div>
+                <h3 data-i18n="features.f3_title">Auto GPS Pinning</h3>
+                <p data-i18n="features.f3_desc">Automatically detect precise latitude and longitude so maintenance crews locate problems faster.</p>
+            </div>
+            <div class="glass-card feature-card reveal">
+                <div class="feature-icon-box">🛡️</div>
+                <h3 data-i18n="features.f4_title">Admin Command Center</h3>
+                <p data-i18n="features.f4_desc">Dedicated management drawers, instant status updates, quick preset remarks, and filtering tools.</p>
+            </div>
+            <div class="glass-card feature-card reveal reveal-delay-1">
+                <div class="feature-icon-box">🌐</div>
+                <h3 data-i18n="features.f5_title">15 Languages &amp; RTL</h3>
+                <p data-i18n="features.f5_desc">Full multilingual switching across English, 7 Indian scripts, global languages, and Arabic RTL.</p>
+            </div>
+            <div class="glass-card feature-card reveal reveal-delay-2">
+                <div class="feature-icon-box">📥</div>
+                <h3 data-i18n="features.f6_title">CSV Data Export</h3>
+                <p data-i18n="features.f6_desc">Download complete UTF-8 incident reports with one click for audits and municipal analytics.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Services Section -->
+    <section class="section" id="services">
+        <div class="section-header reveal">
+            <div class="section-eyebrow" data-i18n="services.eyebrow">CIVIC SERVICES</div>
+            <h2 class="section-title" data-i18n="services.title">What You Can Report</h2>
+            <p class="section-subtitle" data-i18n="services.subtitle">Choose any municipal category below to dispatch the right maintenance team instantly.</p>
+        </div>
+        <div class="services-grid">
+            <a class="glass-card service-card reveal" href="#auth">
+                <span class="service-emoji">🚰</span>
+                <span class="service-title" data-i18n="cat.water_leakage">Water Leakage</span>
+            </a>
+            <a class="glass-card service-card reveal" href="#auth">
+                <span class="service-emoji">🗑️</span>
+                <span class="service-title" data-i18n="cat.garbage_dumping">Garbage Dumping</span>
+            </a>
+            <a class="glass-card service-card reveal" href="#auth">
+                <span class="service-emoji">💡</span>
+                <span class="service-title" data-i18n="cat.broken_streetlight">Broken Streetlight</span>
+            </a>
+            <a class="glass-card service-card reveal" href="#auth">
+                <span class="service-emoji">🕳️</span>
+                <span class="service-title" data-i18n="cat.pothole">Pothole / Road</span>
+            </a>
+            <a class="glass-card service-card reveal" href="#auth">
+                <span class="service-emoji">🚦</span>
+                <span class="service-title" data-i18n="cat.damaged_traffic_sign">Traffic Sign</span>
+            </a>
+            <a class="glass-card service-card reveal" href="#auth">
+                <span class="service-emoji">🌧️</span>
+                <span class="service-title" data-i18n="cat.drainage_waterlogging">Drainage / Flood</span>
+            </a>
+            <a class="glass-card service-card reveal" href="#auth">
+                <span class="service-emoji">🏚️</span>
+                <span class="service-title" data-i18n="cat.damaged_public_property">Public Property</span>
+            </a>
+            <a class="glass-card service-card reveal" href="#auth">
+                <span class="service-emoji">❓</span>
+                <span class="service-title" data-i18n="cat.other">Other Issue</span>
+            </a>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section class="section" id="contact">
+        <div class="section-header reveal">
+            <div class="section-eyebrow" data-i18n="contact.eyebrow">CONTACT &amp; SUPPORT</div>
+            <h2 class="section-title" data-i18n="contact.title">Connect With CivicPulse</h2>
+            <p class="section-subtitle" data-i18n="contact.subtitle">Have questions about city onboarding, partnerships, or citizen support? Send us a message.</p>
+        </div>
+        <div class="contact-grid">
+            <div class="contact-info-list reveal">
+                <div class="glass-card contact-item">
+                    <div class="contact-item-icon">✉️</div>
+                    <div>
+                        <strong data-i18n="contact.email_title">Command Desk Email</strong>
+                        <p style="font-size: 0.88rem; color: var(--text-secondary);">support@civicpulse.local</p>
+                    </div>
+                </div>
+                <div class="glass-card contact-item">
+                    <div class="contact-item-icon">☎️</div>
+                    <div>
+                        <strong data-i18n="contact.phone_title">24/7 Helpline</strong>
+                        <p style="font-size: 0.88rem; color: var(--text-secondary);">+1 (800) 555-0199</p>
+                    </div>
+                </div>
+                <div class="glass-card contact-item">
+                    <div class="contact-item-icon">🏢</div>
+                    <div>
+                        <strong data-i18n="contact.hq_title">Operations Center</strong>
+                        <p style="font-size: 0.88rem; color: var(--text-secondary);" data-i18n="contact.hq_value">Civic Infrastructure Hub, Metro District</p>
+                    </div>
+                </div>
+            </div>
+
+            <form class="glass-card contact-form-card reveal reveal-delay-1" id="contact-form">
+                <div class="form-group">
+                    <label class="form-label" for="contact-name" data-i18n="contact.name">Your Name</label>
+                    <input type="text" id="contact-name" class="form-input no-icon" data-i18n-placeholder="contact.name_ph" placeholder="Enter your full name" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="contact-email" data-i18n="contact.email">Email Address</label>
+                    <input type="email" id="contact-email" class="form-input no-icon" data-i18n-placeholder="contact.email_ph" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="contact-message" data-i18n="contact.message">Message</label>
+                    <textarea id="contact-message" class="form-input no-icon" rows="4" data-i18n-placeholder="contact.message_ph" placeholder="How can we help your community?" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg" data-i18n="contact.send_btn">Send Message</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Modern Unified Footer -->
+    <footer id="site-footer" class="site-footer"></footer>
+
+    <!-- Locales, Redesign Keys, i18n, API & UI Engine -->
+    <script src="js/locales-bundle.js?v=3"></script>
+    <script src="js/i18n.js?v=3"></script>
+    <script src="js/api.js?v=3"></script>
+    <script src="js/ui.js?v=3"></script>
+    <script>
+        // Show cinematic intro overlay by default unless user explicitly opted out or jumped to a section hash
+        const introOverlay = document.getElementById('intro-overlay');
+        const params = new URLSearchParams(window.location.search);
+        const forceIntro = params.get('intro') === '1';
+        const skipIntro = localStorage.getItem('civicpulse_skip_intro') === 'true';
+        const hasHash = Boolean(window.location.hash && window.location.hash !== '#home');
+
+        if (!forceIntro && (skipIntro || hasHash)) {
+            introOverlay.classList.add('is-hidden');
+            document.body.classList.remove('intro-active');
+        } else {
+            introOverlay.classList.remove('is-hidden');
+            document.body.classList.add('intro-active');
+        }
+
+        const skipBox = document.getElementById('skip-intro-checkbox');
+        if (skipBox) skipBox.checked = skipIntro;
+
+        window.addEventListener('load', () => {
+            if (window.CivicUI && window.CivicUI.initParticles) {
+                window.CivicUI.initParticles('intro-particles', 55, 0.55);
+            }
+        });
+
+        function toggleSkipIntroPref(checked) {
+            if (checked) localStorage.setItem('civicpulse_skip_intro', 'true');
+            else localStorage.removeItem('civicpulse_skip_intro');
+        }
+
+        function enterSite(targetSelector) {
+            if (window.CivicUI && window.CivicUI.dismissIntro) {
+                window.CivicUI.dismissIntro(targetSelector);
+            } else {
+                introOverlay.classList.add('is-hidden');
+                document.body.classList.remove('intro-active');
+            }
+        }
+
+        let currentAuthMode = 'login';
+
+        function syncAuthHeading() {
+            const title = document.getElementById('auth-title');
+            const subtitle = document.getElementById('auth-subtitle');
+            if (currentAuthMode === 'login') {
+                title.dataset.i18n = 'auth.welcome_title';
+                subtitle.dataset.i18n = 'auth.welcome_subtitle';
+                title.textContent = t('auth.welcome_title');
+                subtitle.textContent = t('auth.welcome_subtitle');
+            } else {
+                title.dataset.i18n = 'auth.register_title';
+                subtitle.dataset.i18n = 'auth.register_subtitle';
+                title.textContent = t('auth.register_title');
+                subtitle.textContent = t('auth.register_subtitle');
+            }
+        }
+
+        function setAuthMode(mode) {
+            currentAuthMode = mode;
+            const loginForm = document.getElementById('login-form');
+            const regForm = document.getElementById('register-form');
+            const tabLogin = document.getElementById('tab-login');
+            const tabReg = document.getElementById('tab-register');
+
+            if (mode === 'login') {
+                loginForm.style.display = 'block';
+                regForm.style.display = 'none';
+                tabLogin.classList.add('active');
+                tabReg.classList.remove('active');
+            } else {
+                loginForm.style.display = 'none';
+                regForm.style.display = 'block';
+                tabLogin.classList.remove('active');
+                tabReg.classList.add('active');
+            }
+            syncAuthHeading();
+        }
+
+        window.addEventListener('civicpulse:langchange', () => {
+            syncAuthHeading();
+            const loginBtn = document.getElementById('login-submit-btn');
+            const regBtn = document.getElementById('reg-submit-btn');
+            if (loginBtn) loginBtn.textContent = loginBtn.disabled ? t('auth.signing_in') : t('auth.sign_in_btn');
+            if (regBtn) regBtn.textContent = regBtn.disabled ? t('auth.creating_account') : t('auth.register_btn');
+        });
+
+        function togglePasswordVisibility(fieldId) {
+            const field = document.getElementById(fieldId);
+            field.type = field.type === 'password' ? 'text' : 'password';
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('login-submit-btn');
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+
+            btn.disabled = true;
+            btn.textContent = t('auth.signing_in');
+
+            try {
+                const data = await apiCall('/auth/login', {
+                    method: 'POST',
+                    body: { username, password }
+                });
+
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('user', JSON.stringify(data.user));
+                localStorage.setItem('role', data.user.role);
+
+                showAlert(t('auth.login_success'), 'success');
+                setTimeout(() => {
+                    window.location.href = data.user.role === 'admin' ? 'admin_dashboard.html' : 'user_dashboard.html';
+                }, 600);
+            } catch (err) {
+                showAlert(err.message, 'error');
+                btn.disabled = false;
+                btn.textContent = t('auth.sign_in_btn');
+            }
+        });
+
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('reg-submit-btn');
+            const username = document.getElementById('reg-username').value.trim();
+            const password = document.getElementById('reg-password').value;
+
+            btn.disabled = true;
+            btn.textContent = t('auth.creating_account');
+
+            try {
+                await apiCall('/auth/register', {
+                    method: 'POST',
+                    body: { username, password }
+                });
+
+                showAlert(t('auth.register_success'), 'success');
+                setAuthMode('login');
+                document.getElementById('login-username').value = username;
+                document.getElementById('login-password').value = password;
+                btn.disabled = false;
+                btn.textContent = t('auth.register_btn');
+            } catch (err) {
+                showAlert(err.message, 'error');
+                btn.disabled = false;
+                btn.textContent = t('auth.register_btn');
+            }
+        });
+
+        document.getElementById('contact-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            showAlert(t('contact.sent_toast'), 'success');
+            e.target.reset();
+        });
+    </script>
+</body>
+</html>

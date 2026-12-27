@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" data-i18n-title="title.submit_complaint">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Issue - CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+    <nav class="navbar" id="main-navbar"></nav>
+
+    <div id="alert-container"></div>
+
+    <main class="container">
+        <div class="form-shell">
+            <div class="form-shell-header">
+                <h1 data-i18n="submit.title">Report a Community Problem</h1>
+                <p data-i18n="submit.subtitle">Submit details to dispatch municipal maintenance crews. Photo evidence speeds up resolution.</p>
+            </div>
+
+            <form id="complaint-form">
+                <!-- 1. Category Selection -->
+                <div class="form-group">
+                    <label class="form-label"><span data-i18n="submit.step1">1. Select Issue Category</span> <span style="color: var(--danger);">*</span></label>
+                    <input type="hidden" name="category" id="selected-category" required>
+
+                    <div class="category-grid" id="category-grid">
+                        <div class="category-card" data-category="Water Leakage">
+                            <span class="category-icon">🚰</span>
+                            <span class="category-name" data-i18n="cat.water_leakage">Water Leakage</span>
+                        </div>
+                        <div class="category-card" data-category="Garbage Dumping">
+                            <span class="category-icon">🗑️</span>
+                            <span class="category-name" data-i18n="cat.garbage_dumping">Garbage Dumping</span>
+                        </div>
+                        <div class="category-card" data-category="Broken Streetlight">
+                            <span class="category-icon">💡</span>
+                            <span class="category-name" data-i18n="cat.broken_streetlight">Broken Streetlight</span>
+                        </div>
+                        <div class="category-card" data-category="Pothole">
+                            <span class="category-icon">🕳️</span>
+                            <span class="category-name" data-i18n="cat.pothole">Pothole / Road</span>
+                        </div>
+                        <div class="category-card" data-category="Damaged Traffic Sign">
+                            <span class="category-icon">🚦</span>
+                            <span class="category-name" data-i18n="cat.damaged_traffic_sign">Traffic Sign</span>
+                        </div>
+                        <div class="category-card" data-category="Drainage/Waterlogging">
+                            <span class="category-icon">🌧️</span>
+                            <span class="category-name" data-i18n="cat.drainage_waterlogging">Drainage / Flood</span>
+                        </div>
+                        <div class="category-card" data-category="Damaged Public Property">
+                            <span class="category-icon">🏚️</span>
+                            <span class="category-name" data-i18n="cat.damaged_public_property">Public Property</span>
+                        </div>
+                        <div class="category-card" data-category="Other">
+                            <span class="category-icon">❓</span>
+                            <span class="category-name" data-i18n="cat.other">Other Issue</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Description -->
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                        <label class="form-label" for="description"><span data-i18n="submit.step2">2. Description</span> <span style="color: var(--danger);">*</span></label>
+                        <span id="char-count" style="font-size: 0.8rem; color: var(--text-subtle);">0 / 500</span>
+                    </div>
+                    <textarea
+                        name="description"
+                        id="description"
+                        class="form-input no-icon"
+                        rows="4"
+                        maxlength="500"
+                        data-i18n-placeholder="submit.desc_placeholder"
+                        placeholder="Describe the severity, duration, or any safety hazards..."
+                        required></textarea>
+                </div>
+
+                <!-- 3. Location -->
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;">
+                        <label class="form-label" for="location"><span data-i18n="submit.step3">3. Location Details</span> <span style="color: var(--danger);">*</span></label>
+                        <button type="button" class="btn-outline btn btn-sm" id="detect-loc-btn" style="padding: 0.25rem 0.6rem; font-size: 0.775rem;" data-i18n="submit.auto_gps">
+                            📍 Auto-detect GPS
+                        </button>
+                    </div>
+                    <div class="input-wrapper">
+                        <span class="input-icon">📍</span>
+                        <input
+                            type="text"
+                            id="location"
+                            name="location"
+                            class="form-input"
+                            data-i18n-placeholder="submit.location_placeholder"
+                            placeholder="e.g. 42 Elm Street, near Central High School"
+                            required>
+                    </div>
+                </div>
+
+                <!-- 4. Photo Evidence -->
+                <div class="form-group">
+                    <label class="form-label"><span data-i18n="submit.step4">4. Photo Verification</span> <span style="font-weight: 400; color: var(--text-subtle);" data-i18n="submit.optional">(Optional but recommended)</span></label>
+                    <input type="file" id="photo" name="photo" accept="image/*" style="display: none;">
+
+                    <div class="dropzone-container" id="dropzone" onclick="document.getElementById('photo').click()">
+                        <div class="dropzone-icon">📷</div>
+                        <div class="dropzone-text" data-i18n="submit.drop_text">Click or drag &amp; drop photo here</div>
+                        <div class="dropzone-subtext" data-i18n="submit.drop_subtext">JPG, PNG, WEBP up to 16MB</div>
+                    </div>
+
+                    <div id="preview-container" style="display: none;" class="file-preview-card">
+                        <div class="file-info">
+                            <img id="preview-img" src="" alt="Thumbnail" class="file-thumb">
+                            <div>
+                                <div id="file-name-display" class="file-name">filename.jpg</div>
+                                <div id="file-size-display" style="font-size: 0.75rem; color: var(--text-subtle);">1.2 MB</div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="clearPhoto(event)" data-i18n="submit.remove_photo">✕ Remove</button>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                    <button type="submit" id="submit-btn" class="btn btn-primary btn-lg" style="flex: 2;" data-i18n="submit.submit_btn">
+                        Submit Report
+                    </button>
+                    <a href="user_dashboard.html" class="btn btn-secondary btn-lg" style="flex: 1;" data-i18n="submit.cancel">
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <!-- Modern Unified Footer -->
+    <footer id="site-footer" class="site-footer"></footer>
+
+    <!-- Locales, Redesign Keys, i18n, API & UI Engine -->
+    <script src="js/locales-bundle.js?v=3"></script>
+    <script src="js/i18n.js?v=3"></script>
+    <script src="js/api.js?v=3"></script>
+    <script src="js/ui.js?v=3"></script>
+    <script>
+        requireAuth('user');
+
+        let gpsState = 'idle'; // 'idle' | 'detecting' | 'set'
+
+        // Category Selection
+        const categoryInput = document.getElementById('selected-category');
+        const categoryCards = document.querySelectorAll('.category-card');
+
+        categoryCards.forEach(card => {
+            card.addEventListener('click', () => {
+                categoryCards.forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                categoryInput.value = card.dataset.category;
+            });
+        });
+
+        // Description char counter
+        const descInput = document.getElementById('description');
+        const charCount = document.getElementById('char-count');
+        descInput.addEventListener('input', () => {
+            charCount.textContent = `${descInput.value.length} / 500`;
+        });
+
+        function syncDynamicButtonLabels() {
+            const locBtn = document.getElementById('detect-loc-btn');
+            if (locBtn) {
+                if (gpsState === 'detecting') locBtn.textContent = t('submit.detecting');
+                else if (gpsState === 'set') locBtn.textContent = t('submit.location_set');
+                else locBtn.textContent = t('submit.auto_gps');
+            }
+            const submitBtn = document.getElementById('submit-btn');
+            if (submitBtn) {
+                submitBtn.textContent = submitBtn.disabled ? t('submit.submitting') : t('submit.submit_btn');
+            }
+        }
+
+        window.addEventListener('civicpulse:langchange', syncDynamicButtonLabels);
+
+        // Geolocation
+        document.getElementById('detect-loc-btn').addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                showAlert(t('submit.geo_unsupported'), 'error');
+                return;
+            }
+            const locBtn = document.getElementById('detect-loc-btn');
+            gpsState = 'detecting';
+            locBtn.textContent = t('submit.detecting');
+            locBtn.disabled = true;
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude.toFixed(5);
+                    const lon = pos.coords.longitude.toFixed(5);
+                    document.getElementById('location').value = t('submit.gps_value', { lat, lon });
+                    gpsState = 'set';
+                    locBtn.textContent = t('submit.location_set');
+                    locBtn.disabled = false;
+                },
+                (err) => {
+                    showAlert(t('submit.geo_error', { msg: err.message }), 'error');
+                    gpsState = 'idle';
+                    locBtn.textContent = t('submit.auto_gps');
+                    locBtn.disabled = false;
+                }
+            );
+        });
+
+        // File dropzone & preview
+        const photoInput = document.getElementById('photo');
+        const dropzone = document.getElementById('dropzone');
+        const previewContainer = document.getElementById('preview-container');
+        const previewImg = document.getElementById('preview-img');
+        const fileNameDisplay = document.getElementById('file-name-display');
+        const fileSizeDisplay = document.getElementById('file-size-display');
+
+        ['dragenter', 'dragover'].forEach(name => {
+            dropzone.addEventListener(name, (e) => {
+                e.preventDefault();
+                dropzone.classList.add('drag-over');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(name => {
+            dropzone.addEventListener(name, (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('drag-over');
+            });
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                photoInput.files = e.dataTransfer.files;
+                handlePhotoSelected(photoInput.files[0]);
+            }
+        });
+
+        photoInput.addEventListener('change', () => {
+            if (photoInput.files && photoInput.files.length > 0) {
+                handlePhotoSelected(photoInput.files[0]);
+            }
+        });
+
+        function handlePhotoSelected(file) {
+            if (!file.type.startsWith('image/')) {
+                showAlert(t('submit.invalid_image'), 'error');
+                clearPhoto();
+                return;
+            }
+
+            fileNameDisplay.textContent = file.name;
+            fileSizeDisplay.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImg.src = e.target.result;
+                previewContainer.style.display = 'flex';
+                dropzone.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearPhoto(e) {
+            if (e) e.stopPropagation();
+            photoInput.value = '';
+            previewContainer.style.display = 'none';
+            dropzone.style.display = 'block';
+        }
+
+        // Submit Form
+        document.getElementById('complaint-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (!categoryInput.value) {
+                showAlert(t('submit.category_required'), 'error');
+                return;
+            }
+
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.textContent = t('submit.submitting');
+
+            const formData = new FormData(e.target);
+
+            try {
+                await apiCall('/user/complaints', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                showAlert(t('submit.success'), 'success');
+                setTimeout(() => {
+                    window.location.href = 'user_dashboard.html';
+                }, 800);
+            } catch (err) {
+                showAlert(err.message, 'error');
+                btn.disabled = false;
+                btn.textContent = t('submit.submit_btn');
+            }
+        });
+    </script>
+</body>
+</html>
