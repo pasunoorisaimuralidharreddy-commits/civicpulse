@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Report Issue - CivicPulse</title>
-    <link rel="stylesheet" href="css/style.css?v=3">
+    <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
     <nav class="navbar" id="main-navbar"></nav>
@@ -64,14 +64,14 @@
                 <div class="form-group">
                     <div style="display: flex; justify-content: space-between; align-items: baseline;">
                         <label class="form-label" for="description"><span data-i18n="submit.step2">2. Description</span> <span style="color: var(--danger);">*</span></label>
-                        <span id="char-count" style="font-size: 0.8rem; color: var(--text-subtle);">0 / 500</span>
+                        <span id="char-count" style="font-size: 0.8rem; color: var(--text-subtle);">0 / 1000</span>
                     </div>
                     <textarea
                         name="description"
                         id="description"
                         class="form-input no-icon"
                         rows="4"
-                        maxlength="500"
+                        maxlength="1000"
                         data-i18n-placeholder="submit.desc_placeholder"
                         placeholder="Describe the severity, duration, or any safety hazards..."
                         required></textarea>
@@ -92,32 +92,62 @@
                             id="location"
                             name="location"
                             class="form-input"
+                            maxlength="300"
                             data-i18n-placeholder="submit.location_placeholder"
                             placeholder="e.g. 42 Elm Street, near Central High School"
                             required>
                     </div>
                 </div>
 
-                <!-- 4. Photo Evidence -->
+                <!-- 4. Evidence Attachment (Images, Videos, Documents up to 100 MB) -->
                 <div class="form-group">
-                    <label class="form-label"><span data-i18n="submit.step4">4. Photo Verification</span> <span style="font-weight: 400; color: var(--text-subtle);" data-i18n="submit.optional">(Optional but recommended)</span></label>
-                    <input type="file" id="photo" name="photo" accept="image/*" style="display: none;">
+                    <label class="form-label">
+                        <span>4. Evidence Attachment</span>
+                        <span style="font-weight: 400; color: var(--text-subtle);" data-i18n="submit.optional">(Optional but recommended)</span>
+                    </label>
+                    <input
+                        type="file"
+                        id="attachment"
+                        name="attachment"
+                        accept=".jpg,.jpeg,.png,.webp,.heic,.pdf,.doc,.docx,.xls,.xlsx,.txt,.mp4,.mov,.webm"
+                        style="display: none;">
 
-                    <div class="dropzone-container" id="dropzone" onclick="document.getElementById('photo').click()">
-                        <div class="dropzone-icon">📷</div>
-                        <div class="dropzone-text" data-i18n="submit.drop_text">Click or drag &amp; drop photo here</div>
-                        <div class="dropzone-subtext" data-i18n="submit.drop_subtext">JPG, PNG, WEBP up to 16MB</div>
+                    <div class="dropzone-container" id="dropzone">
+                        <div class="dropzone-icon">📎</div>
+                        <div class="dropzone-text">Drag &amp; drop your file here</div>
+                        <div class="dropzone-subtext">Upload photos, videos or documents up to 100 MB per file.</div>
+                        <div class="dropzone-formats">JPG, JPEG, PNG, WEBP, HEIC · PDF, DOC, DOCX, XLS, XLSX, TXT · MP4, MOV, WEBM</div>
+                        <button type="button" class="btn btn-sm btn-secondary dropzone-browse-btn" id="browse-files-btn">
+                            Browse Files
+                        </button>
                     </div>
 
-                    <div id="preview-container" style="display: none;" class="file-preview-card">
-                        <div class="file-info">
-                            <img id="preview-img" src="" alt="Thumbnail" class="file-thumb">
-                            <div>
-                                <div id="file-name-display" class="file-name">filename.jpg</div>
-                                <div id="file-size-display" style="font-size: 0.75rem; color: var(--text-subtle);">1.2 MB</div>
+                    <div id="preview-container" style="display: none;" class="file-preview-wrap">
+                        <div class="file-preview-card">
+                            <div class="file-info">
+                                <img id="preview-img" src="" alt="Preview" class="file-thumb" style="display: none;">
+                                <div id="preview-icon" class="file-preview-icon" style="display: none;">📄</div>
+                                <div>
+                                    <div style="display: flex; align-items: center; flex-wrap: wrap;">
+                                        <span id="file-name-display" class="file-name">filename</span>
+                                        <span id="file-type-badge" class="file-type-badge">FILE</span>
+                                    </div>
+                                    <div id="file-size-display" style="font-size: 0.78rem; color: var(--text-subtle);">0 MB</div>
+                                </div>
                             </div>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="clearAttachment(event)">✕ Remove File</button>
                         </div>
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="clearPhoto(event)" data-i18n="submit.remove_photo">✕ Remove</button>
+                        <video id="preview-video" class="file-preview-video" controls style="display: none;"></video>
+                    </div>
+
+                    <div id="upload-progress-wrap" class="upload-progress-wrap" style="display: none;">
+                        <div class="upload-progress-meta">
+                            <span id="upload-progress-label">Uploading evidence...</span>
+                            <strong id="upload-progress-pct">0%</strong>
+                        </div>
+                        <div class="upload-progress-track">
+                            <div id="upload-progress-fill" class="upload-progress-fill"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -136,20 +166,30 @@
     <!-- Modern Unified Footer -->
     <footer id="site-footer" class="site-footer"></footer>
 
-    <!-- Locales, Redesign Keys, i18n, API & UI Engine -->
     <script src="js/locales-bundle.js?v=3"></script>
-    <script src="js/i18n.js?v=3"></script>
-    <script src="js/api.js?v=3"></script>
-    <script src="js/ui.js?v=3"></script>
+    <script src="js/i18n.js?v=4"></script>
+    <script src="js/api.js?v=6"></script>
+    <script src="js/ui.js?v=4"></script>
     <script>
         requireAuth('user');
 
-        let gpsState = 'idle'; // 'idle' | 'detecting' | 'set'
+        const MAX_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB (matches backend MAX_FILE_SIZE_BYTES)
+        const MAX_SIZE_MSG = 'File size exceeds the maximum allowed limit of 100 MB. Please select a smaller file.';
+        const ALLOWED_EXTS = new Set([
+            '.jpg', '.jpeg', '.png', '.webp', '.heic',
+            '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.txt',
+            '.mp4', '.mov', '.webm'
+        ]);
+        const PREVIEWABLE_IMG_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+        const VIDEO_EXTS = new Set(['.mp4', '.mov', '.webm']);
+
+        let gpsState = 'idle';
+        let selectedFile = null;
+        let activeObjectUrl = null;
 
         // Category Selection
         const categoryInput = document.getElementById('selected-category');
         const categoryCards = document.querySelectorAll('.category-card');
-
         categoryCards.forEach(card => {
             card.addEventListener('click', () => {
                 categoryCards.forEach(c => c.classList.remove('selected'));
@@ -162,7 +202,7 @@
         const descInput = document.getElementById('description');
         const charCount = document.getElementById('char-count');
         descInput.addEventListener('input', () => {
-            charCount.textContent = `${descInput.value.length} / 500`;
+            charCount.textContent = `${descInput.value.length} / 1000`;
         });
 
         function syncDynamicButtonLabels() {
@@ -177,7 +217,6 @@
                 submitBtn.textContent = submitBtn.disabled ? t('submit.submitting') : t('submit.submit_btn');
             }
         }
-
         window.addEventListener('civicpulse:langchange', syncDynamicButtonLabels);
 
         // Geolocation
@@ -209,13 +248,27 @@
             );
         });
 
-        // File dropzone & preview
-        const photoInput = document.getElementById('photo');
+        // Multi-type dropzone & preview
+        const fileInput = document.getElementById('attachment');
+        const browseBtn = document.getElementById('browse-files-btn');
         const dropzone = document.getElementById('dropzone');
         const previewContainer = document.getElementById('preview-container');
         const previewImg = document.getElementById('preview-img');
+        const previewIcon = document.getElementById('preview-icon');
+        const previewVideo = document.getElementById('preview-video');
         const fileNameDisplay = document.getElementById('file-name-display');
         const fileSizeDisplay = document.getElementById('file-size-display');
+        const fileTypeBadge = document.getElementById('file-type-badge');
+        const progressWrap = document.getElementById('upload-progress-wrap');
+        const progressFill = document.getElementById('upload-progress-fill');
+        const progressPct = document.getElementById('upload-progress-pct');
+        const progressLabel = document.getElementById('upload-progress-label');
+
+        browseBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.click();
+        });
+        dropzone.addEventListener('click', () => fileInput.click());
 
         ['dragenter', 'dragover'].forEach(name => {
             dropzone.addEventListener(name, (e) => {
@@ -223,7 +276,6 @@
                 dropzone.classList.add('drag-over');
             });
         });
-
         ['dragleave', 'drop'].forEach(name => {
             dropzone.addEventListener(name, (e) => {
                 e.preventDefault();
@@ -233,44 +285,106 @@
 
         dropzone.addEventListener('drop', (e) => {
             if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                photoInput.files = e.dataTransfer.files;
-                handlePhotoSelected(photoInput.files[0]);
+                handleFileSelected(e.dataTransfer.files[0]);
             }
         });
 
-        photoInput.addEventListener('change', () => {
-            if (photoInput.files && photoInput.files.length > 0) {
-                handlePhotoSelected(photoInput.files[0]);
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files && fileInput.files.length > 0) {
+                handleFileSelected(fileInput.files[0]);
             }
         });
 
-        function handlePhotoSelected(file) {
-            if (!file.type.startsWith('image/')) {
-                showAlert(t('submit.invalid_image'), 'error');
-                clearPhoto();
+        function getExtension(filename) {
+            const idx = String(filename || '').lastIndexOf('.');
+            return idx >= 0 ? filename.slice(idx).toLowerCase() : '';
+        }
+
+        function getDocIcon(ext) {
+            if (ext === '.pdf') return '📕';
+            if (ext === '.doc' || ext === '.docx') return '📝';
+            if (ext === '.xls' || ext === '.xlsx') return '📊';
+            if (ext === '.txt') return '📃';
+            if (ext === '.heic') return '🖼️';
+            if (VIDEO_EXTS.has(ext)) return '🎬';
+            return '📎';
+        }
+
+        function revokePreviewUrl() {
+            if (activeObjectUrl) {
+                URL.revokeObjectURL(activeObjectUrl);
+                activeObjectUrl = null;
+            }
+        }
+
+        function handleFileSelected(file) {
+            const ext = getExtension(file.name);
+            if (!ALLOWED_EXTS.has(ext)) {
+                showAlert(
+                    'Unsupported file type. Allowed: JPG, JPEG, PNG, WEBP, HEIC, PDF, DOC, DOCX, XLS, XLSX, TXT, MP4, MOV, WEBM.',
+                    'error'
+                );
+                clearAttachment();
                 return;
             }
 
-            fileNameDisplay.textContent = file.name;
-            fileSizeDisplay.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+            if (file.size > MAX_UPLOAD_BYTES) {
+                showAlert(MAX_SIZE_MSG, 'error');
+                clearAttachment();
+                return;
+            }
 
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                previewImg.src = e.target.result;
-                previewContainer.style.display = 'flex';
-                dropzone.style.display = 'none';
-            };
-            reader.readAsDataURL(file);
+            if (file.size === 0) {
+                showAlert('Selected file is empty. Please choose a valid file.', 'error');
+                clearAttachment();
+                return;
+            }
+
+            revokePreviewUrl();
+            selectedFile = file;
+            fileNameDisplay.textContent = file.name;
+            fileSizeDisplay.textContent = formatFileSize(file.size);
+            fileTypeBadge.textContent = ext.replace('.', '').toUpperCase();
+
+            previewImg.style.display = 'none';
+            previewIcon.style.display = 'none';
+            previewVideo.style.display = 'none';
+            previewVideo.src = '';
+
+            if (PREVIEWABLE_IMG_EXTS.has(ext)) {
+                activeObjectUrl = URL.createObjectURL(file);
+                previewImg.src = activeObjectUrl;
+                previewImg.style.display = 'block';
+            } else if (VIDEO_EXTS.has(ext)) {
+                activeObjectUrl = URL.createObjectURL(file);
+                previewIcon.textContent = '🎬';
+                previewIcon.style.display = 'flex';
+                previewVideo.src = activeObjectUrl;
+                previewVideo.style.display = 'block';
+            } else {
+                previewIcon.textContent = getDocIcon(ext);
+                previewIcon.style.display = 'flex';
+            }
+
+            previewContainer.style.display = 'block';
+            dropzone.style.display = 'none';
         }
 
-        function clearPhoto(e) {
+        function clearAttachment(e) {
             if (e) e.stopPropagation();
-            photoInput.value = '';
+            revokePreviewUrl();
+            selectedFile = null;
+            fileInput.value = '';
+            previewImg.src = '';
+            previewVideo.src = '';
             previewContainer.style.display = 'none';
             dropzone.style.display = 'block';
+            progressWrap.style.display = 'none';
+            progressFill.style.width = '0%';
+            progressPct.textContent = '0%';
         }
 
-        // Submit Form
+        // Submit Form with Real-Time Upload Progress
         document.getElementById('complaint-form').addEventListener('submit', async (e) => {
             e.preventDefault();
 
@@ -279,24 +393,54 @@
                 return;
             }
 
+            if (selectedFile && selectedFile.size > MAX_UPLOAD_BYTES) {
+                showAlert(MAX_SIZE_MSG, 'error');
+                return;
+            }
+
             const btn = document.getElementById('submit-btn');
             btn.disabled = true;
             btn.textContent = t('submit.submitting');
 
-            const formData = new FormData(e.target);
+            const formData = new FormData();
+            formData.append('category', categoryInput.value);
+            formData.append('description', descInput.value.trim());
+            formData.append('location', document.getElementById('location').value.trim());
+            if (selectedFile) {
+                formData.append('attachment', selectedFile, selectedFile.name);
+                progressWrap.style.display = 'block';
+                progressFill.style.width = '0%';
+                progressPct.textContent = '0%';
+                progressLabel.textContent = `Uploading ${selectedFile.name}...`;
+            }
 
             try {
-                await apiCall('/user/complaints', {
-                    method: 'POST',
-                    body: formData
+                await apiUpload('/user/complaints', formData, (pct, loaded, total) => {
+                    progressFill.style.width = `${pct}%`;
+                    progressPct.textContent = `${pct}%`;
+                    progressLabel.textContent = pct < 100
+                        ? `Uploading (${formatFileSize(loaded)} / ${formatFileSize(total)})...`
+                        : 'Validating & saving file...';
                 });
 
-                showAlert(t('submit.success'), 'success');
+                if (selectedFile) {
+                    progressFill.style.width = '100%';
+                    progressPct.textContent = '100%';
+                    progressLabel.textContent = 'Upload complete!';
+                }
+                showAlert(
+                    selectedFile
+                        ? `Complaint and file "${selectedFile.name}" uploaded successfully!`
+                        : t('submit.success'),
+                    'success'
+                );
+                revokePreviewUrl();
                 setTimeout(() => {
                     window.location.href = 'user_dashboard.html';
-                }, 800);
+                }, 700);
             } catch (err) {
-                showAlert(err.message, 'error');
+                showAlert(err.message || 'Upload failed. Please try again.', 'error');
+                progressWrap.style.display = 'none';
                 btn.disabled = false;
                 btn.textContent = t('submit.submit_btn');
             }

@@ -2,13 +2,13 @@
  * CivicPulse - Community Problem Reporter API & UX Core Utilities
  */
 
-const API_URL = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-    ? `${window.location.origin}/api`
-    : 'http://127.0.0.1:5000/api';
+const API_URL = (typeof window.CIVICPULSE_API_URL === 'string' && window.CIVICPULSE_API_URL.trim())
+    ? window.CIVICPULSE_API_URL.replace(/\/+$/, '')
+    : ((window.location.protocol === 'http:' || window.location.protocol === 'https:')
+        ? `${window.location.origin}/api`
+        : 'http://127.0.0.1:5000/api');
 
-const UPLOADS_URL = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-    ? `${window.location.origin}/uploads/`
-    : 'http://127.0.0.1:5000/uploads/';
+const UPLOADS_URL = API_URL.replace(/\/api$/, '') + '/uploads/';
 
 // Safe i18n helper fallback
 function _t(key, vars) {
@@ -43,38 +43,68 @@ function getUser() {
     }
 }
 
+// Safe JSON response parser — prevents cryptic `Unexpected token '<'` crashes
+async function parseJsonSafe(response, url) {
+    const rawText = await response.text();
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+
+    if (!rawText) {
+        return {};
+    }
+
+    if (contentType.includes('application/json') || /^[\s]*[\[{]/.test(rawText)) {
+        try {
+            return JSON.parse(rawText);
+        } catch {
+            throw new Error(`Invalid JSON received from server (${response.status}) at ${url}`);
+        }
+    }
+
+    // Server returned HTML/text instead of JSON (e.g., 404/500/502 error page or wrong API origin)
+    const snippet = rawText.replace(/\s+/g, ' ').trim().slice(0, 80);
+    throw new Error(
+        `Server returned non-JSON response (HTTP ${response.status}) from ${url}. ` +
+        `Verify the backend API is running and deployed with the latest code. (${snippet})`
+    );
+}
+
 // API Call Wrapper
 async function apiCall(endpoint, options = {}) {
     const token = getToken();
-    const headers = options.headers || {};
+    const headers = { ...(options.headers || {}) };
+    const isAuthAttempt = endpoint === '/auth/login' || endpoint === '/auth/admin/login' || endpoint === '/auth/register';
 
-    if (token) {
+    if (token && !isAuthAttempt) {
         headers['Authorization'] = `Bearer ${token}`;
     }
 
+    const fetchOptions = { ...options, headers };
+
     // Automatically set Content-Type to JSON if not FormData
-    if (!(options.body instanceof FormData)) {
-        headers['Content-Type'] = 'application/json';
-        if (options.body && typeof options.body !== 'string') {
-            options.body = JSON.stringify(options.body);
+    if (!(fetchOptions.body instanceof FormData)) {
+        if (fetchOptions.body !== undefined) {
+            headers['Content-Type'] = 'application/json';
+            if (typeof fetchOptions.body !== 'string') {
+                fetchOptions.body = JSON.stringify(fetchOptions.body);
+            }
         }
     }
 
-    try {
-        const response = await fetch(`${API_URL}${endpoint}`, {
-            ...options,
-            headers
-        });
+    const targetUrl = `${API_URL}${endpoint}`;
 
-        // Handle 401 Unauthorized (session expired)
-        if (response.status === 401 && !endpoint.includes('/auth/login')) {
+    try {
+        const response = await fetch(targetUrl, fetchOptions);
+
+        // Handle 401 Unauthorized on protected endpoints (session expired or invalid token)
+        if (response.status === 401 && !isAuthAttempt) {
+            const data = await parseJsonSafe(response, targetUrl).catch(() => ({}));
             logout();
-            return;
+            throw new Error(_translateErr(data.error || 'Session expired. Please sign in again.'));
         }
 
-        const data = await response.json();
+        const data = await parseJsonSafe(response, targetUrl);
         if (!response.ok) {
-            const rawMsg = data.error || data.msg || 'API request failed';
+            const rawMsg = data.error || data.msg || `API request failed (HTTP ${response.status})`;
             throw new Error(_translateErr(rawMsg));
         }
 
@@ -85,6 +115,76 @@ async function apiCall(endpoint, options = {}) {
         }
         throw err;
     }
+}
+
+// Human-readable file size formatter
+function formatFileSize(bytes) {
+    const size = Number(bytes || 0);
+    if (!Number.isFinite(size) || size <= 0) return '0 B';
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    if (size < 1024 * 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(size / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+// Resolve backend-relative signed attachment URL safely
+function resolveAttachmentUrl(relOrAbsUrl) {
+    if (!relOrAbsUrl) return '';
+    if (/^https?:\/\//i.test(relOrAbsUrl)) return relOrAbsUrl;
+    const origin = API_URL.replace(/\/api$/, '');
+    return `${origin}${relOrAbsUrl.startsWith('/') ? '' : '/'}${relOrAbsUrl}`;
+}
+
+// Multipart upload wrapper with real-time progress bar support (100 MB+)
+function apiUpload(endpoint, formData, onProgress = null) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const targetUrl = `${API_URL}${endpoint}`;
+        xhr.open('POST', targetUrl, true);
+        xhr.timeout = 300000; // 5 minutes for large 100 MB uploads
+
+        const token = getToken();
+        if (token) {
+            xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        }
+
+        if (typeof onProgress === 'function' && xhr.upload) {
+            xhr.upload.onprogress = (evt) => {
+                if (evt.lengthComputable) {
+                    const pct = Math.min(100, Math.round((evt.loaded / evt.total) * 100));
+                    onProgress(pct, evt.loaded, evt.total);
+                }
+            };
+        }
+
+        xhr.onload = () => {
+            const rawText = xhr.responseText || '';
+            let data = {};
+            try {
+                data = rawText ? JSON.parse(rawText) : {};
+            } catch {
+                reject(new Error(`Server returned non-JSON response (HTTP ${xhr.status}).`));
+                return;
+            }
+
+            if (xhr.status === 401) {
+                logout();
+                reject(new Error(_translateErr(data.error || data.message || 'Session expired. Please sign in again.')));
+                return;
+            }
+
+            if (xhr.status < 200 || xhr.status >= 300) {
+                reject(new Error(_translateErr(data.error || data.message || `Upload failed (HTTP ${xhr.status})`)));
+                return;
+            }
+
+            resolve(data);
+        };
+
+        xhr.onerror = () => reject(new Error(_t('err.backend_offline')));
+        xhr.ontimeout = () => reject(new Error('Upload timed out. Please check your connection and try again.'));
+        xhr.send(formData);
+    });
 }
 
 // Modern Toast Notification
@@ -154,6 +254,9 @@ function requireAuth(role = null) {
 // Logout (preserves user's chosen language preference!)
 function logout() {
     const wasAdmin = localStorage.getItem('role') === 'admin';
+    const token = getToken();
+    const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+    fetch(`${API_URL}/auth/logout`, { method: 'POST', headers }).catch(() => {});
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('role');

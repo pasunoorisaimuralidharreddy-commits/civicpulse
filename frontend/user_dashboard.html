@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Reports - CivicPulse</title>
-    <link rel="stylesheet" href="css/style.css?v=3">
+    <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
     <nav class="navbar" id="main-navbar"></nav>
@@ -84,9 +84,9 @@
 
     <!-- Locales, Redesign Keys, i18n, API & UI Engine -->
     <script src="js/locales-bundle.js?v=3"></script>
-    <script src="js/i18n.js?v=3"></script>
-    <script src="js/api.js?v=3"></script>
-    <script src="js/ui.js?v=3"></script>
+    <script src="js/i18n.js?v=4"></script>
+    <script src="js/api.js?v=6"></script>
+    <script src="js/ui.js?v=4"></script>
     <script>
         requireAuth('user');
 
@@ -184,21 +184,77 @@
                 return;
             }
 
+            function renderUserAttachment(c, categoryLabel) {
+                const att = c.attachment;
+                if (!att || !att.url) return { topMedia: '', docBlock: '' };
+                const viewUrl = resolveAttachmentUrl(att.url);
+                const dlUrl = resolveAttachmentUrl(att.download_url || att.url);
+                const name = att.original_filename || att.stored_filename || 'attachment';
+                const sizeText = formatFileSize(att.size);
+                const ext = (att.extension || '').toLowerCase();
+
+                if (att.kind === 'image' && ext !== '.heic') {
+                    return {
+                        topMedia: `
+                        <div class="complaint-photo-box" data-src="${escapeHtml(viewUrl)}" onclick="openLightbox(this.dataset.src)" title="${escapeHtml(t('dash.click_enlarge'))}">
+                            <img src="${escapeHtml(viewUrl)}" alt="${escapeHtml(categoryLabel)}" loading="lazy">
+                            <span class="photo-badge">${escapeHtml(sizeText)} · ${escapeHtml(t('dash.view_photo'))}</span>
+                        </div>`,
+                        docBlock: ''
+                    };
+                }
+
+                if (att.kind === 'video') {
+                    return {
+                        topMedia: `
+                        <div class="complaint-video-box">
+                            <video src="${escapeHtml(viewUrl)}" controls preload="metadata"></video>
+                        </div>`,
+                        docBlock: `
+                        <div class="attachment-doc-card">
+                            <div class="attachment-doc-info">
+                                <span class="attachment-doc-icon">🎬</span>
+                                <div style="min-width:0;">
+                                    <div class="attachment-doc-name" title="${escapeHtml(name)}">${escapeHtml(name)}</div>
+                                    <div class="attachment-doc-meta">${escapeHtml(sizeText)} · ${escapeHtml(ext.replace('.', '').toUpperCase())}</div>
+                                </div>
+                            </div>
+                            <a href="${escapeHtml(dlUrl)}" class="btn btn-sm btn-secondary" download>⬇ Download</a>
+                        </div>`
+                    };
+                }
+
+                const docIcon = ext === '.pdf' ? '📕' : (ext === '.doc' || ext === '.docx') ? '📝' : (ext === '.xls' || ext === '.xlsx') ? '📊' : ext === '.heic' ? '🖼️' : '📃';
+                const canPreview = ext === '.pdf';
+                return {
+                    topMedia: '',
+                    docBlock: `
+                    <div class="attachment-doc-card">
+                        <div class="attachment-doc-info">
+                            <span class="attachment-doc-icon">${docIcon}</span>
+                            <div style="min-width:0;">
+                                <div class="attachment-doc-name" title="${escapeHtml(name)}">${escapeHtml(name)}</div>
+                                <div class="attachment-doc-meta">${escapeHtml(sizeText)} · ${escapeHtml(ext.replace('.', '').toUpperCase())}</div>
+                            </div>
+                        </div>
+                        <div class="attachment-actions" style="margin-top:0;">
+                            ${canPreview ? `<a href="${escapeHtml(viewUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">View</a>` : ''}
+                            <a href="${escapeHtml(dlUrl)}" class="btn btn-sm btn-secondary" download>⬇ Download</a>
+                        </div>
+                    </div>`
+                };
+            }
+
             container.innerHTML = filtered.map(c => {
                 const icon = categoryIcons[c.category] || '📌';
                 const statusClass = `status-${c.status.toLowerCase().replace(/\s+/g, '-')}`;
                 const statusLabel = window.CivicI18n.translateStatus(c.status);
                 const categoryLabel = window.CivicI18n.translateCategory(c.category);
-                const photoSrc = c.photo_filename ? `${UPLOADS_URL}${c.photo_filename}` : null;
+                const media = renderUserAttachment(c, categoryLabel);
 
                 return `
                     <div class="complaint-card">
-                        ${photoSrc ? `
-                        <div class="complaint-photo-box" onclick="openLightbox('${photoSrc}')" title="${escapeHtml(t('dash.click_enlarge'))}">
-                            <img src="${photoSrc}" alt="${escapeHtml(categoryLabel)}" loading="lazy">
-                            <span class="photo-badge">${escapeHtml(t('dash.view_photo'))}</span>
-                        </div>
-                        ` : ''}
+                        ${media.topMedia}
 
                         <div class="complaint-body">
                             <div class="complaint-top">
@@ -215,6 +271,7 @@
                             </div>
 
                             <p class="complaint-desc">${escapeHtml(c.description)}</p>
+                            ${media.docBlock}
 
                             <div class="complaint-footer-meta">
                                 <div class="meta-row">

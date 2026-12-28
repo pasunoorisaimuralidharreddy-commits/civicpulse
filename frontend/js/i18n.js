@@ -149,6 +149,7 @@
         });
 
         root.querySelectorAll('[data-i18n-title]').forEach(el => {
+            if (el === document.documentElement) return;
             el.setAttribute('title', t(el.dataset.i18nTitle));
         });
 

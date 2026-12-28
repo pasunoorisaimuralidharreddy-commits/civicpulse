@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Command Center - CivicPulse</title>
-    <link rel="stylesheet" href="css/style.css?v=3">
+    <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
     <nav class="navbar" id="main-navbar"></nav>
@@ -116,9 +116,9 @@
 
     <!-- Locales, Redesign Keys, i18n, API & UI Engine -->
     <script src="js/locales-bundle.js?v=3"></script>
-    <script src="js/i18n.js?v=3"></script>
-    <script src="js/api.js?v=3"></script>
-    <script src="js/ui.js?v=3"></script>
+    <script src="js/i18n.js?v=4"></script>
+    <script src="js/api.js?v=6"></script>
+    <script src="js/ui.js?v=4"></script>
     <script>
         requireAuth('admin');
 
@@ -127,6 +127,7 @@
         let categoryFilter = 'all';
         let searchQuery = '';
         let hasLoaded = false;
+        let loadErrorMsg = null;
         const openDrawerIds = new Set();
 
         const categoryIcons = {
@@ -175,9 +176,24 @@
         function renderTable() {
             const tbody = document.getElementById('complaints-table-body');
 
-            if (!hasLoaded) {
+            if (!hasLoaded && !loadErrorMsg) {
                 updateTableTitle(0);
                 tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 3rem; color: var(--text-muted);">${escapeHtml(t('admin.loading_table'))}</td></tr>`;
+                return;
+            }
+
+            if (loadErrorMsg) {
+                updateTableTitle(0);
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" style="text-align: center; padding: 3.5rem 1rem; color: var(--text-muted);">
+                            <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">⚠️</div>
+                            <strong style="font-size: 1.05rem; color: var(--text-main);">${escapeHtml(t('dash.load_failed'))}</strong>
+                            <p style="margin: 0.35rem 0 1rem;">${escapeHtml(loadErrorMsg)}</p>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="loadComplaints()">${escapeHtml(t('dash.try_again'))}</button>
+                        </td>
+                    </tr>
+                `;
                 return;
             }
 
@@ -222,12 +238,75 @@
 
             const intlLocale = window.CivicI18n.getIntlLocale();
 
+            function renderAdminCellEvidence(att) {
+                if (!att || !att.url) {
+                    return `<span style="color: var(--text-subtle); font-size: 0.8rem;">${escapeHtml(t('admin.none'))}</span>`;
+                }
+                const viewUrl = resolveAttachmentUrl(att.url);
+                const ext = (att.extension || '').toLowerCase();
+                const sizeText = formatFileSize(att.size);
+                if (att.kind === 'image' && ext !== '.heic') {
+                    return `<img src="${escapeHtml(viewUrl)}" data-src="${escapeHtml(viewUrl)}" alt="${escapeHtml(t('admin.th_evidence'))}" class="thumb-mini" onclick="openLightbox(this.dataset.src)" title="${escapeHtml(att.original_filename || '')} (${escapeHtml(sizeText)})">`;
+                }
+                const icon = att.kind === 'video' ? '🎬' : ext === '.pdf' ? '📕' : (ext === '.doc' || ext === '.docx') ? '📝' : (ext === '.xls' || ext === '.xlsx') ? '📊' : ext === '.heic' ? '🖼️' : '📃';
+                return `<span class="attachment-chip" title="${escapeHtml(att.original_filename || '')}">${icon} ${escapeHtml(ext.replace('.', '').toUpperCase())} · ${escapeHtml(sizeText)}</span>`;
+            }
+
+            function renderAdminDrawerEvidence(att, categoryLabel) {
+                if (!att || !att.url) {
+                    return `
+                    <div style="background: var(--bg-muted); height: 160px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: var(--text-subtle); border: 1px dashed var(--border);">
+                        ${escapeHtml(t('admin.no_photo'))}
+                    </div>`;
+                }
+                const viewUrl = resolveAttachmentUrl(att.url);
+                const dlUrl = resolveAttachmentUrl(att.download_url || att.url);
+                const name = att.original_filename || att.stored_filename || 'attachment';
+                const sizeText = formatFileSize(att.size);
+                const ext = (att.extension || '').toLowerCase();
+                const typeText = ext.replace('.', '').toUpperCase();
+
+                let previewHtml = '';
+                if (att.kind === 'image' && ext !== '.heic') {
+                    previewHtml = `
+                        <img src="${escapeHtml(viewUrl)}" data-src="${escapeHtml(viewUrl)}" alt="${escapeHtml(categoryLabel)}" onclick="openLightbox(this.dataset.src)" title="${escapeHtml(t('admin.click_high_res'))}">
+                        <p style="font-size: 0.75rem; color: var(--text-subtle); margin-top: 0.35rem;">${escapeHtml(t('admin.click_enlarge_hint'))}</p>
+                    `;
+                } else if (att.kind === 'video') {
+                    previewHtml = `
+                        <video class="drawer-video-player" src="${escapeHtml(viewUrl)}" controls preload="metadata"></video>
+                    `;
+                } else {
+                    const icon = ext === '.pdf' ? '📕' : (ext === '.doc' || ext === '.docx') ? '📝' : (ext === '.xls' || ext === '.xlsx') ? '📊' : ext === '.heic' ? '🖼️' : '📃';
+                    previewHtml = `
+                        <div style="background: var(--bg-muted); padding: 1.5rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border); text-align: center;">
+                            <div style="font-size: 2.3rem; margin-bottom: 0.4rem;">${icon}</div>
+                            <div style="font-size: 0.85rem; color: var(--text-main); font-weight: 600; word-break: break-word;">${escapeHtml(name)}</div>
+                            <div style="font-size: 0.76rem; color: var(--text-subtle); margin-top: 0.2rem;">${escapeHtml(typeText)} · ${escapeHtml(sizeText)}</div>
+                        </div>
+                    `;
+                }
+
+                const canInlineView = att.kind === 'image' || att.kind === 'video' || ext === '.pdf';
+                return `
+                    ${previewHtml}
+                    <div class="attachment-doc-meta" style="margin-top: 0.65rem; word-break: break-word;">
+                        <strong style="color: var(--text-main);">${escapeHtml(name)}</strong><br>
+                        ${escapeHtml(sizeText)} · ${escapeHtml(att.mime_type || typeText)}
+                    </div>
+                    <div class="attachment-actions">
+                        ${canInlineView ? `<a href="${escapeHtml(viewUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">${att.kind === 'video' ? 'Open Video' : 'View'}</a>` : ''}
+                        <a href="${escapeHtml(dlUrl)}" class="btn btn-sm btn-primary" download>⬇ Download Attachment</a>
+                    </div>
+                `;
+            }
+
             tbody.innerHTML = filtered.map(c => {
                 const icon = categoryIcons[c.category] || '📌';
                 const statusClass = `status-${c.status.toLowerCase().replace(/\s+/g, '-')}`;
                 const statusLabel = window.CivicI18n.translateStatus(c.status);
                 const categoryLabel = window.CivicI18n.translateCategory(c.category);
-                const photoSrc = c.photo_filename ? `${UPLOADS_URL}${c.photo_filename}` : null;
+                const att = c.attachment;
                 const isOpen = openDrawerIds.has(c.id);
 
                 return `
@@ -254,9 +333,7 @@
                             ${escapeHtml(formatRelativeTime(c.timestamp))}
                         </td>
                         <td>
-                            ${photoSrc ? `
-                            <img src="${photoSrc}" alt="${escapeHtml(t('admin.th_evidence'))}" class="thumb-mini" onclick="openLightbox('${photoSrc}')" title="${escapeHtml(t('dash.click_enlarge'))}">
-                            ` : `<span style="color: var(--text-subtle); font-size: 0.8rem;">${escapeHtml(t('admin.none'))}</span>`}
+                            ${renderAdminCellEvidence(att)}
                         </td>
                         <td>
                             <span class="status-badge ${statusClass}">
@@ -277,13 +354,7 @@
                             <div class="expanded-drawer">
                                 <div class="drawer-photo-side">
                                     <h4 style="margin-bottom: 0.75rem; font-size: 0.9rem; text-transform: uppercase; color: var(--text-subtle);">${escapeHtml(t('admin.photo_evidence'))}</h4>
-                                    ${photoSrc ? `
-                                    <img src="${photoSrc}" alt="${escapeHtml(categoryLabel)}" onclick="openLightbox('${photoSrc}')" title="${escapeHtml(t('admin.click_high_res'))}">
-                                    <p style="font-size: 0.75rem; color: var(--text-subtle); margin-top: 0.35rem;">${escapeHtml(t('admin.click_enlarge_hint'))}</p>
-                                    ` : `
-                                    <div style="background: var(--bg-muted); height: 160px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: var(--text-subtle); border: 1px dashed var(--border);">
-                                        ${escapeHtml(t('admin.no_photo'))}
-                                    </div>`}
+                                    ${renderAdminDrawerEvidence(att, categoryLabel)}
 
                                     <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border);">
                                         <div style="font-size: 0.8rem; color: var(--text-muted);"><strong>${escapeHtml(t('admin.reporter'))}</strong> ${escapeHtml(c.username)}</div>
@@ -386,6 +457,14 @@
             }
         }
 
+        function csvCell(value) {
+            let s = String(value ?? '');
+            if (/^[=+\-@\t\r]/.test(s)) {
+                s = "'" + s;
+            }
+            return `"${s.replace(/"/g, '""')}"`;
+        }
+
         function exportCSV() {
             if (allComplaints.length === 0) {
                 showAlert(t('admin.no_export'), 'info');
@@ -397,14 +476,14 @@
                 t('csv.location'), t('csv.status'), t('csv.remark'), t('csv.timestamp')
             ];
             const rows = allComplaints.map(c => [
-                c.id,
-                `"${(c.username || '').replace(/"/g, '""')}"`,
-                `"${window.CivicI18n.translateCategory(c.category || '').replace(/"/g, '""')}"`,
-                `"${(c.description || '').replace(/"/g, '""')}"`,
-                `"${(c.location || '').replace(/"/g, '""')}"`,
-                `"${window.CivicI18n.translateStatus(c.status || '').replace(/"/g, '""')}"`,
-                `"${(c.admin_remark || '').replace(/"/g, '""')}"`,
-                c.timestamp
+                csvCell(c.id),
+                csvCell(c.username || ''),
+                csvCell(window.CivicI18n.translateCategory(c.category || '')),
+                csvCell(c.description || ''),
+                csvCell(c.location || ''),
+                csvCell(window.CivicI18n.translateStatus(c.status || '')),
+                csvCell(c.admin_remark || ''),
+                csvCell(c.timestamp || '')
             ]);
 
             // Include UTF-8 BOM so Excel displays Telugu/Hindi/Arabic/CJK properly!
@@ -426,13 +505,16 @@
         });
 
         async function loadComplaints() {
+            loadErrorMsg = null;
             try {
                 allComplaints = await apiCall('/admin/complaints');
                 hasLoaded = true;
                 updateStats();
                 renderTable();
             } catch (err) {
+                loadErrorMsg = err.message;
                 showAlert(err.message, 'error');
+                renderTable();
             }
         }
 

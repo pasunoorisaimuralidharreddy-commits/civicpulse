@@ -9,6 +9,16 @@
     const PREF_SKIP_INTRO = 'civicpulse_skip_intro';
     const PREF_REDUCE_MOTION = 'civicpulse_reduce_motion';
     const PREF_PARTICLES = 'civicpulse_particles';
+    const activeParticleCleanups = new Map();
+
+    function safeEscape(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
 
     function tr(key, fallback) {
         if (window.CivicI18n && window.CivicI18n.t) {
@@ -88,8 +98,8 @@
 
         let rightActions = '';
         if (isLoggedIn) {
-            const initial = String(user.username || 'U').charAt(0).toUpperCase().replace(/[<>&"]/g, '');
-            const safeName = String(user.username || '').replace(/[<>&"]/g, '');
+            const initial = safeEscape(String(user.username || 'U').charAt(0).toUpperCase());
+            const safeName = safeEscape(user.username || '');
             const roleLabel = user.role === 'admin' ? tr('role.admin', 'Admin') : tr('role.user', 'Citizen');
             rightActions = `
                 <a href="profile.html" class="user-badge" title="${tr('nav.profile', 'Profile')}">
@@ -207,6 +217,11 @@
     }
 
     function initParticles(canvasId, count, speed) {
+        const prevCleanup = activeParticleCleanups.get(canvasId);
+        if (prevCleanup) {
+            prevCleanup();
+            activeParticleCleanups.delete(canvasId);
+        }
         const canvas = document.getElementById(canvasId);
         if (!canvas || !canvas.getContext) return;
         if (localStorage.getItem(PREF_PARTICLES) === 'false') {
@@ -218,6 +233,7 @@
         let w = 0;
         let h = 0;
         let rafId = null;
+        let stopped = false;
 
         function resize() {
             w = canvas.width = canvas.offsetWidth || window.innerWidth;
@@ -236,6 +252,7 @@
         }));
 
         function draw() {
+            if (stopped) return;
             ctx.clearRect(0, 0, w, h);
             for (let i = 0; i < particles.length; i++) {
                 const p = particles[i];
@@ -272,10 +289,13 @@
         if (!document.body.classList.contains('reduce-motion')) {
             draw();
         }
-        return () => {
+        const cleanup = () => {
+            stopped = true;
             if (rafId) cancelAnimationFrame(rafId);
             window.removeEventListener('resize', resize);
         };
+        activeParticleCleanups.set(canvasId, cleanup);
+        return cleanup;
     }
 
     function ensureBackgroundCanvas() {
